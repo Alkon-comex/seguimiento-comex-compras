@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento Comex - Compras</title>
+<style>
+  :root{
+    color-scheme: light;
+    --brand-navy:#15335c;
+    --brand-navy-dark:#0d2342;
+    --surface-1:#fcfcfb;
+    --page:#f3f4f6;
+    --text-primary:#0b0b0b;
+    --text-secondary:#52514e;
+    --muted:#898781;
+    --grid:#e1e0d9;
+    --border:rgba(11,11,11,0.10);
+    --s-stock:#8a5cc7;
+    --s-nueva:#5b7fb8;
+    --s-prod:#eb6834;
+    --c-verde:#0ca30c;
+    --c-amarillo:#eda100;
+    --c-rojo:#d03b3b;
+    --c-sinnec:#9a9893;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--page);color:var(--text-primary);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}
+  header.topbar{
+    background:linear-gradient(180deg,var(--brand-navy) 0%,var(--brand-navy-dark) 100%);
+    color:#fff; padding:14px 24px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:18px;
+    position:relative;
+  }
+  header.topbar .logo-wrap{display:flex;align-items:center;}
+  header.topbar img{height:120px; display:block; border-radius:12px;}
+  header.topbar h1{
+    font-size:35px; font-weight:700; margin:0; letter-spacing:.2px; text-align:center;
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap;
+  }
+  header.topbar .loadbox{display:flex; flex-direction:column; align-items:flex-end; gap:4px;}
+  header.topbar .loadbox small{color:#c9d4e6; font-size:11.5px;}
+  .btn{
+    background:#fff; color:var(--brand-navy); border:none; border-radius:8px;
+    padding:9px 16px; font-size:13.5px; font-weight:600; cursor:pointer;
+  }
+  .btn:hover{background:#eef2f8;}
+  .btn:disabled{opacity:.6; cursor:default;}
+
+  main{max-width:1600px; margin:0 auto; padding:18px 24px 60px;}
+
+  .filters{
+    background:#e7f1fc; border:1px solid var(--border); border-radius:12px;
+    padding:14px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:16px;
+    justify-content:center;
+  }
+  .filters .clear-link{
+    background:none; border:none; color:var(--brand-navy); font-size:13px;
+    font-weight:600; cursor:pointer; padding:9px 4px;
+  }
+  .filters .clear-link:hover{text-decoration:underline;}
+
+  .msel{position:relative;}
+  .msel-btn{
+    border:1px solid var(--grid); background:#fff; border-radius:8px; padding:8px 12px;
+    font-size:13px; color:var(--text-primary); cursor:pointer; display:flex; align-items:center; gap:6px;
+    min-width:130px; justify-content:space-between;
+  }
+  .msel-btn .lbl{color:var(--text-primary); font-size:13px; font-weight:700; display:block; margin-bottom:1px;}
+  .msel-btn .val{font-weight:600; display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .msel-btn.active{border-color:var(--brand-navy); box-shadow:0 0 0 1px var(--brand-navy);}
+  .msel-panel{
+    position:absolute; top:calc(100% + 4px); left:0; z-index:40; background:#fff;
+    border:1px solid var(--border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.14);
+    width:260px; max-height:340px; display:none; flex-direction:column; overflow:hidden;
+  }
+  .msel-panel.open{display:flex;}
+  .msel-search{border:none; border-bottom:1px solid var(--grid); padding:9px 10px; font-size:13px; outline:none;}
+  .msel-actions{display:flex; gap:10px; padding:6px 10px; border-bottom:1px solid var(--grid);}
+  .msel-actions button{background:none; border:none; color:var(--brand-navy); font-size:12px; font-weight:600; cursor:pointer; padding:2px 0;}
+  .msel-hint{font-size:10.5px; color:var(--muted); padding:5px 10px; border-bottom:1px solid var(--grid); background:#fafafa;}
+  .msel-list{overflow-y:auto; padding:4px 0;}
+  .msel-item{display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:13px; cursor:pointer;}
+  .msel-item:hover{background:#f3f4f6;}
+  .msel-item input{margin:0;}
+  .msel-item .dot{width:9px;height:9px;border-radius:50%;flex:none;}
+  .msel-empty{padding:12px; font-size:12.5px; color:var(--muted); text-align:center;}
+
+  .cards{display:flex; gap:40px; margin-bottom:18px; flex-wrap:wrap; justify-content:center;}
+  .card{
+    border:2px solid var(--brand-navy); border-radius:10px; background:#e7f1fc;
+    padding:10px 16px; min-width:255px; max-width:345px; flex:0 1 315px; text-align:center;
+  }
+  .card .card-label{font-size:11px; color:var(--brand-navy); font-weight:700; text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px;}
+  .card .card-value{font-size:22px; font-weight:700; color:var(--brand-navy); font-variant-numeric:tabular-nums; line-height:1.1;}
+  .card .card-sub{font-size:11px; color:var(--text-secondary); margin-top:3px;}
+
+  .tablecard{background:var(--surface-1); border:1px solid var(--border); border-radius:12px; overflow:hidden;}
+  .tablecard .tc-head{padding:14px 18px 10px; display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px;}
+  .tablecard .tc-head h2{font-size:15px; margin:0;}
+  .tablecard .tc-head .tc-note{font-size:12px; color:var(--muted);}
+  .tablewrap{overflow:auto; max-height:68vh; border-top:1px solid var(--grid);}
+  table.pivot{border-collapse:separate; border-spacing:0; font-size:12.5px; width:max-content; min-width:100%;}
+  table.pivot th, table.pivot td{padding:6px 10px; border-bottom:1px solid var(--grid); border-right:1px solid var(--grid); white-space:nowrap; text-align:right;}
+  table.pivot thead th{position:sticky; top:0; background:#eef1f5; color:var(--text-secondary); font-weight:700; z-index:5;}
+  table.pivot thead tr.month-row th{top:0; z-index:6; background:#e4e9f0; font-size:11.5px; text-align:center;}
+  table.pivot thead tr.week-row th{top:28px; z-index:6; font-size:11.5px; text-align:center;}
+  table.pivot thead th.fixedcol{background:#ece6f6; color:#4a3470; max-width:120px; white-space:normal; line-height:1.2;}
+  table.pivot thead th.fixedcol.nueva{background:#e3eaf5; color:#2c4a7a;}
+  table.pivot td.fixedcol{background:#faf8fd;}
+  table.pivot td.producto, table.pivot th.producto{
+    position:sticky; left:0; z-index:4; background:#fff; text-align:left; font-weight:600; min-width:190px; max-width:260px; white-space:normal;
+  }
+  table.pivot td.modelo, table.pivot th.modelo{
+    position:sticky; left:200px; z-index:4; background:#fff; text-align:left; min-width:150px; max-width:220px; white-space:normal;
+  }
+  table.pivot thead th.producto, table.pivot thead th.modelo{z-index:7; background:#eef1f5;}
+  table.pivot tbody tr:nth-child(even) td.cant0{background:#fafafa;}
+  table.pivot tbody tr:nth-child(even) td.producto, table.pivot tbody tr:nth-child(even) td.modelo{background:#fafafa;}
+  table.pivot td.cant0{color:var(--muted);}
+  table.pivot td.total, table.pivot th.total{font-weight:700; background:#f6f3e8; position:sticky; right:0; z-index:3;}
+  table.pivot thead th.total{z-index:7;}
+  table.pivot tfoot td{font-weight:700; background:#eef1f5; border-top:2px solid var(--grid); position:sticky; bottom:0;}
+  table.pivot tfoot td.producto, table.pivot tfoot td.modelo{position:sticky; left:0; background:#eef1f5;}
+  table.pivot tfoot td.modelo{left:200px;}
+  table.pivot tfoot td.total{position:sticky; right:0; left:auto; background:#f1ecd6;}
+  table.pivot tfoot tr.cbm-row td{font-weight:600; color:var(--text-secondary); border-top:none; bottom:0;}
+  table.pivot tfoot tr.cant-row td{bottom:31px;}
+
+  td.cant-clickable{cursor:pointer;}
+  td.cant-clickable:hover{background:#eaf1fb !important;}
+  td.chg-advance{background:#d7f3dd !important;}
+  td.chg-delay1{background:#fdf0c0 !important;}
+  td.chg-delaymulti{background:#fad2d2 !important;}
+  td.chg-state{background:#dfe8fb !important;}
+  td.chg-new{background:#ececec !important;}
+
+  .changes-banner{
+    max-width:1600px; margin:0 auto 14px; background:#eef2fb; border:1px solid #9db3dd;
+    color:#1f3a6e; border-radius:10px; padding:10px 16px; font-size:13px;
+  }
+  .changes-banner .cb-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px;}
+  .changes-banner .cb-head b{font-size:13.5px;}
+  .changes-banner .cb-head small{font-weight:400; color:#4a5f87; margin-left:8px;}
+  .changes-banner .cb-close{background:none; border:none; color:#1f3a6e; font-size:18px; line-height:1; cursor:pointer; padding:0 2px;}
+  .changes-banner details{border-top:1px solid #d3ddf0; padding:5px 0;}
+  .changes-banner details:first-of-type{border-top:none;}
+  .changes-banner summary{cursor:pointer; font-weight:700; display:flex; align-items:center; gap:7px; list-style:none;}
+  .changes-banner summary::-webkit-details-marker{display:none;}
+  .changes-banner summary::before{content:'▸'; font-size:11px; width:10px;}
+  .changes-banner details[open] summary::before{content:'▾';}
+  .changes-banner .cb-list{max-height:220px; overflow:auto; margin:4px 0 2px 17px;}
+  .changes-banner .cb-item{padding:2px 0; font-size:12.5px;}
+  .changes-banner .cb-item b{color:var(--brand-navy);}
+  .changes-banner .cb-item .cb-link{cursor:pointer; text-decoration:underline; text-decoration-color:#9db3dd;}
+  .cb-dot{width:9px; height:9px; border-radius:50%; flex:none; display:inline-block;}
+  .chg-tag{display:inline-block; border-radius:5px; padding:1px 6px; font-size:11.5px; font-weight:600; white-space:nowrap;}
+  .chg-tag.chg-advance{background:#d7f3dd; color:#0f6b3e;}
+  .chg-tag.chg-delay1{background:#fdf0c0; color:#7a5400;}
+  .chg-tag.chg-delaymulti{background:#fad2d2; color:#8a1f1f;}
+  .chg-tag.chg-state{background:#dfe8fb; color:#1f3a6e;}
+  .chg-tag.chg-new{background:#ececec; color:#444;}
+
+  .modal-overlay{position:fixed; inset:0; background:rgba(11,11,11,.45); z-index:100; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .modal-box{background:var(--surface-1); border-radius:12px; width:100%; max-width:1180px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .modal-head{display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--grid);}
+  .modal-head h3{margin:0; font-size:15px;}
+  .modal-head .sub{font-size:12px; color:var(--text-secondary); font-weight:500; margin-top:2px;}
+  .modal-close{background:none; border:none; font-size:22px; line-height:1; color:var(--muted); cursor:pointer; padding:0 2px;}
+  .modal-close:hover{color:var(--text-primary);}
+  .modal-body{padding:16px 20px; overflow:auto;}
+  .det{width:100%; border-collapse:collapse; font-size:12px;}
+  .det th{text-align:left; color:var(--muted); font-weight:600; padding:4px 10px 6px 0; border-bottom:1px solid var(--grid); white-space:nowrap;}
+  .det td{padding:5px 10px 5px 0; border-bottom:1px solid #f0f0ee; text-align:left; white-space:nowrap;}
+  .det td.num, .det th.num{text-align:right; font-variant-numeric:tabular-nums;}
+  .det td.order{font-weight:700; color:var(--brand-navy);}
+  .det tfoot td{font-weight:700; border-top:1px solid var(--grid); border-bottom:none;}
+  .sem-pill{display:inline-flex; align-items:center; gap:5px; font-weight:600;}
+  .sem-pill i{width:9px; height:9px; border-radius:50%; display:inline-block;}
+
+  .country-tabs{
+    background:var(--brand-navy-dark); display:flex; gap:12px; padding:12px 24px;
+    overflow-x:auto; justify-content:center;
+  }
+  .country-tab{
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.25); border-radius:8px;
+    color:#d7deea; font-size:15px; font-weight:700; padding:11px 26px; cursor:pointer; white-space:nowrap;
+  }
+  .country-tab:hover{color:#fff; border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.12);}
+  .country-tab.active{color:var(--brand-navy); background:#fff; border-color:#fff;}
+
+  .update-warning{
+    max-width:1600px; margin:0 auto 14px; background:#fdf3e0; border:1px solid #eda100;
+    color:#7a5400; border-radius:10px; padding:10px 16px; font-size:13px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .update-warning button{background:none; border:none; color:#7a5400; font-size:18px; line-height:1; cursor:pointer; padding:0 2px;}
+
+  .empty-state{padding:60px 20px; text-align:center; color:var(--muted);}
+  .empty-state .btn{margin-top:14px;}
+
+  .legend{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 14px; padding:0 18px 10px; font-size:11.5px; color:var(--text-secondary);}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .legend i{display:inline-block; width:9px; height:9px; border-radius:50%;}
+  .legend .sep{width:1px; height:12px; background:var(--grid);}
+  footer.foot{max-width:1600px; margin:0 auto; padding:0 24px 30px; color:var(--muted); font-size:11.5px;}
+
+  @media (max-width: 768px){
+    header.topbar{grid-template-columns:1fr; justify-items:center; text-align:center; padding:12px 14px; gap:8px;}
+    header.topbar .logo-wrap{justify-content:center;}
+    header.topbar img{height:60px;}
+    header.topbar h1{position:static; transform:none; font-size:17px; white-space:normal;}
+    header.topbar .loadbox{align-items:center;}
+    .country-tabs{padding:10px 12px; gap:8px; justify-content:flex-start;}
+    .country-tab{padding:9px 16px; font-size:13px;}
+    main{padding:12px 10px 40px;}
+    .filters{padding:10px; gap:8px;}
+    .msel{flex:1 1 calc(50% - 8px);}
+    .msel-btn{min-width:0; width:100%;}
+    .msel-panel{width:100%; max-width:280px;}
+    .cards{gap:10px;}
+    .card{min-width:0; max-width:100%; flex:1 1 100%;}
+    .update-warning{margin-left:10px; margin-right:10px;}
+    .modal-box{max-width:100%; max-height:92vh;}
+    .modal-body{padding:12px 14px;}
+    footer.foot{padding:0 10px 24px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo-wrap">
+    <img src="LOGO_ALKON.png" alt="AlKon Global Brands">
+  </div>
+  <h1>Seguimiento Comex - Compras</h1>
+  <div class="loadbox" id="loadbox">
+    <button class="btn" id="btnLoad">Actualizar datos</button>
+    <small id="loadStatus">Sin datos cargados</small>
+  </div>
+</header>
+
+<div class="country-tabs" id="countryTabs"></div>
+
+<main>
+  <div id="updateWarning" class="update-warning" style="display:none;">
+    <span id="updateWarningText"></span>
+    <button type="button" id="updateWarningClose">&times;</button>
+  </div>
+
+  <div id="changesBanner" class="changes-banner" style="display:none;">
+    <div class="cb-head">
+      <b><span id="changesBannerTitle"></span><small id="changesBannerSub"></small></b>
+      <button type="button" class="cb-close" id="changesBannerClose" title="Ocultar">&times;</button>
+    </div>
+    <div id="changesBannerList"></div>
+  </div>
+
+  <div id="emptyState" class="empty-state" style="display:none;">
+    <p id="emptyStateMsg">Cargando datos desde Google Sheets...</p>
+    <button class="btn" id="btnLoadEmpty" style="background:var(--brand-navy); color:#fff;">Reintentar</button>
+  </div>
+
+  <div id="dashboard" style="display:none;">
+    <div class="filters" id="filterBar"></div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label" id="cantLabel">Cantidad total</div>
+        <div class="card-value" id="cantValue">0</div>
+        <div class="card-sub" id="cantSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label" id="fobLabel">FOB Supplier total</div>
+        <div class="card-value" id="fobValue">USD 0</div>
+        <div class="card-sub" id="fobSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label" id="cbmLabel">CBM total</div>
+        <div class="card-value" id="cbmValue">0</div>
+        <div class="card-sub" id="cbmSub"></div>
+      </div>
+    </div>
+
+    <div class="tablecard">
+      <div class="tc-head">
+        <h2>Planilla de compras por producto / modelo / semana de ingreso a depósito</h2>
+        <div class="tc-note" id="tcNote"></div>
+        <button type="button" class="btn" id="btnExport" style="background:var(--brand-navy); color:#fff;">Exportar a Excel</button>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="tablewrap">
+        <table class="pivot" id="pivotTable"></table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="foot" id="footNote"></footer>
+
+<div id="detModalOverlay" class="modal-overlay" style="display:none;">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div><h3 id="detModalTitle"></h3><div class="sub" id="detModalSub"></div></div>
+      <button type="button" id="detModalClose" class="modal-close">&times;</button>
+    </div>
+    <div id="detModalBody" class="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* ================= configuración ================= */
+const COUNTRIES = [
+  {code:'AR', name:'Argentina', id:'1Uv_dFJEiyKUqN5J38mgrHAWF8M3j_RJYBWHvr8z5Np4', gid:'296963632', ingreso:'INGRESO DEPOSITO',          aduana:'PRESUPUESTO ADUANA',                color:'#2a78d6'},
+  {code:'CL', name:'Chile',     id:'1ELfFcCmz7xlDYC8E71ybNrjs_zvlLafxfCDsRzlxwbw', gid:'44719060',  ingreso:'LIBERACION DE LOTE / DEPO', aduana:'PRESUPUESTO ADUANA + DESPACHANTE',  color:'#eb6834'},
+  {code:'UY', name:'Uruguay',   id:'18fHPhli2v4MOB3DMVMY1BY7pSmBjlZRliQvvkv18vCg', gid:'399342286', ingreso:'ENTREGA DEPOSITO',          aduana:'PRESUPUESTO ADUANA + DESPACHANTE',  color:'#1baf7a'},
+  {code:'CO', name:'Colombia',  id:'1QyQK6_9itUUqoghg7DvqHnPT3SpILlNaolSHzQO8f0o', gid:'0',         ingreso:'INGRESO DEPOSITO',          aduana:'PRESUPUESTO ADUANA',                color:'#eda100'}
+];
+// cada campo acepta un nombre o lista de alternativos (match exacto, sin importar mayúsculas/espacios)
+const COLS = {
+  order:'ORDER REQ.', pi:'PI', proveedor:'PROVEEDOR', marca:'MARCA', producto:'PRODUCTO', modelo:'MODELO',
+  cantidad:'CANTIDAD', fob:'FOB SUPPLIER', estado:'ESTADO', cbm:'CBM',
+  nec:['NECESIDAD VENTAS','NECESIDAD DE VENTAS','NECESIDAD DE VENTA','NECESIDAD VENTA']
+};
+const REQUIRED = ['order','producto','modelo','cantidad','estado','cbm','ingreso'];
+const EXCLUDE_PRODUCT_TOKENS = ["CAJAS","REPUESTOS","MUESTRAS"];
+
+// Estados que entran. Orden = orden de columnas fijas.
+const STATE_DEFS = [
+  {key:'STOCK',  label:'Stock China',            colLabel:'STOCK CHINA',             color:'var(--s-stock)', test:s=>/^(EN CHINA|STOCK CHINA)\b/.test(s)},
+  {key:'NUEVA',  label:'Compras no confirmadas', colLabel:'COMPRAS NO CONFIRMADAS',  color:'var(--s-nueva)', test:s=>/^NUEVAS? COMPRAS?$/.test(s)},
+  {key:'PROD',   label:'Producción',             colLabel:'PRODUCCION',              color:'var(--s-prod)',  test:s=>/^PRODUCCI[OÓ]N$/.test(s)}
+];
+const SEM = {
+  VERDE:   {label:'A tiempo (≤ día 15 del mes de necesidad)', short:'A tiempo', color:'var(--c-verde)'},
+  AMARILLO:{label:'Riesgo (día 16-25)', short:'Riesgo', color:'var(--c-amarillo)'},
+  ROJO:    {label:'Tarde (> día 25 o mes posterior)', short:'Tarde', color:'var(--c-rojo)'},
+  SINNEC:  {label:'Sin necesidad de ventas', short:'Sin necesidad', color:'var(--c-sinnec)'}
+};
+// Semáforo de una celda / grupo, por % de CANTIDAD (sin necesidad no cuenta en el %):
+// verde si A tiempo ≥ 85%; amarillo si A tiempo + Riesgo ≥ 85%; si no, rojo. Todo sin necesidad → gris.
+const SEM_UMBRAL = 0.85;
+function aggSem(q){
+  const v = q.VERDE||0, a = q.AMARILLO||0, r = q.ROJO||0, base = v+a+r;
+  if(!base) return {sem: (q.SINNEC ? 'SINNEC' : null), pv:0, pa:0, pr:0};
+  const pv = v/base, pa = a/base, pr = r/base;
+  const sem = pv >= SEM_UMBRAL - 1e-9 ? 'VERDE' : (pv+pa >= SEM_UMBRAL - 1e-9 ? 'AMARILLO' : 'ROJO');
+  return {sem, pv, pa, pr};
+}
+function semPctText(q){
+  const s = aggSem(q);
+  if(!s.sem) return '';
+  const pct = (x)=>Math.round(x*100)+'%';
+  let t = s.sem==='SINNEC' ? 'Sin necesidad de ventas cargada' : 'A tiempo '+pct(s.pv)+' · Riesgo '+pct(s.pa)+' · Tarde '+pct(s.pr);
+  if(s.sem!=='SINNEC' && q.SINNEC) t += ' · ('+fmtInt(q.SINNEC)+' u sin necesidad, no cuentan)';
+  return t;
+}
+
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const MES_IDX = {ENERO:0,FEBRERO:1,MARZO:2,ABRIL:3,MAYO:4,JUNIO:5,JULIO:6,AGOSTO:7,SEPTIEMBRE:8,SETIEMBRE:8,OCTUBRE:9,NOVIEMBRE:10,DICIEMBRE:11};
+const CHUNK = 200, MIN_CHUNK = 1, MAX_PARALLEL = 6;
+function lsKey(code){ return 'seguimiento_comex_compras_v1_'+code; }
+
+let CURRENT_COUNTRY = null;
+let ROWS = [];
+let META = null;
+let filters = {};
+let FILTER_OPTIONS = {};
+let LOAD_TOKEN = 0;
+function currentCountry(){ return COUNTRIES.find(c=>c.code===CURRENT_COUNTRY); }
+
+/* ================= utilidades ================= */
+function utc(y,m,d){ return new Date(Date.UTC(y,m,d)); }
+function normHeader(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim().toUpperCase(); }
+function cellRaw(c){ if(!c) return null; if(c.v!==null && c.v!==undefined) return c.v; if(c.f!==null && c.f!==undefined) return c.f; return null; }
+function cellText(c){
+  if(!c) return '';
+  if(c.f!=null && c.f!=='') return String(c.f).trim();
+  if(c.v==null) return '';
+  return String(c.v).trim();
+}
+function isEmptyCell(c){ const v = cellRaw(c); return v===null || (typeof v==='string' && v.trim()===''); }
+function parseLocaleNum(s){
+  s = String(s).replace(/[^0-9.,-]/g,'');
+  if(!s || s==='-') return 0;
+  const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+  let dec = null;
+  if(lc>-1 && ld>-1) dec = lc>ld ? ',' : '.';
+  else if(lc>-1) dec = (s.split(',').length===2 && s.length-lc-1!==3) ? ',' : null;
+  else if(ld>-1) dec = (s.split('.').length===2 && s.length-ld-1!==3) ? '.' : null;
+  const thou = dec===',' ? /\./g : (dec==='.' ? /,/g : /[.,]/g);
+  s = s.replace(thou,'');
+  if(dec===',') s = s.replace(',','.');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+function numCell(c){
+  const v = (c && c.v!=null) ? c.v : cellRaw(c);
+  if(v===null) return 0;
+  if(typeof v==='number') return v;
+  const s = String(v).trim();
+  if(!s || /^#/.test(s) || !/\d/.test(s)) return 0;
+  return parseLocaleNum(s);
+}
+function dateCell(c){
+  const v = (c && c.v!=null) ? c.v : cellRaw(c);
+  let d = null;
+  if(typeof v==='string'){
+    let m = v.match(/^Date\((\d+),(\d+),(\d+)/);
+    if(m) d = utc(+m[1], +m[2], +m[3]);
+    else {
+      m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if(m){ let y = +m[3]; if(y<100) y += 2000; d = utc(y, +m[2]-1, +m[1]); }
+    }
+  }
+  if(d && d.getUTCFullYear()<2000) d = null;   // fórmulas vacías que devuelven 1900
+  return d;
+}
+// "MARZO.2027"; "ABRIL Y MAYO.2027" → primer mes. También acepta celda fecha.
+function parseNecesidad(c){
+  const s = cellText(c);
+  const m = s.toUpperCase().match(/^([A-Z]+)(?:\s*(?:Y|\/|-|,)\s*[A-Z]+)*\s*[.\-\/ ]\s*(\d{4})$/);
+  if(m && (m[1] in MES_IDX)){ const y=+m[2], mo=MES_IDX[m[1]]; return {y, m:mo, label:MESES[mo]+' '+y}; }
+  const d = dateCell(c);
+  if(d) return {y:d.getUTCFullYear(), m:d.getUTCMonth(), label:MESES[d.getUTCMonth()]+' '+d.getUTCFullYear()};
+  return null;
+}
+function classify(d, nec){
+  if(d < utc(nec.y, nec.m, 1)) return 'VERDE';
+  if(d.getUTCFullYear()===nec.y && d.getUTCMonth()===nec.m){
+    const day = d.getUTCDate();
+    if(day<=15) return 'VERDE';
+    if(day<=25) return 'AMARILLO';
+  }
+  return 'ROJO';
+}
+function orderText(c){
+  // Order req. puede venir como texto ("Q1-2027") o como fecha en filas viejas
+  const d = (c && typeof c.v==='string' && /^Date\(/.test(c.v)) ? dateCell(c) : null;
+  if(d) return fmtDateFull(d);
+  return cellText(c);
+}
+
+function getISOWeek(date){
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = (d.getUTCDay()+6)%7;
+  d.setUTCDate(d.getUTCDate()-dayNum+3);
+  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(),0,4));
+  const firstDayNum = (firstThursday.getUTCDay()+6)%7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate()-firstDayNum+3);
+  const week = 1 + Math.round((d-firstThursday)/(7*86400000));
+  return {isoYear:d.getUTCFullYear(), week};
+}
+function isoWeekMonday(isoYear, week){
+  const simple = new Date(Date.UTC(isoYear,0,4));
+  const dayNum = (simple.getUTCDay()+6)%7;
+  const monday = new Date(simple);
+  monday.setUTCDate(simple.getUTCDate()-dayNum+(week-1)*7);
+  return monday;
+}
+function fmtDateShort(d){ return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0'); }
+function fmtDateFull(d){ return fmtDateShort(d)+'/'+d.getUTCFullYear(); }
+function deriveDateFields(fecha){
+  if(!fecha) return {isoYear:null, week:null, weekKey:null, weekLabel:null, monthKey:null, monthLabel:null};
+  const iw = getISOWeek(fecha);
+  const isoYear = iw.isoYear, week = iw.week;
+  const weekKey = isoYear+'-W'+String(week).padStart(2,'0');
+  const monday = isoWeekMonday(isoYear, week);
+  const sunday = new Date(monday); sunday.setUTCDate(monday.getUTCDate()+6);
+  const weekLabel = 'Sem '+week+' ('+fmtDateShort(monday)+'-'+fmtDateShort(sunday)+')';
+  const monthKey = monday.getUTCFullYear()+'-'+String(monday.getUTCMonth()+1).padStart(2,'0');
+  const monthLabel = MESES[monday.getUTCMonth()]+' '+monday.getUTCFullYear();
+  return {isoYear, week, weekKey, weekLabel, monthKey, monthLabel};
+}
+function fmtInt(n){ return Math.round(n).toLocaleString('es-AR'); }
+function fmtUsd(n){ return 'USD '+Math.round(n).toLocaleString('es-AR'); }
+function fmtNum1(n){ return n.toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:1}); }
+function escHtml(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function stateOf(estadoTxt){
+  const s = normHeader(estadoTxt);
+  const def = STATE_DEFS.find(d=>d.test(s));
+  return def ? def.key : null;
+}
+
+/* ================= carga GViz (JSONP, callback único, por bloques) ================= */
+let cbSeq = 0;
+function gviz(country, range){
+  return new Promise((resolve, reject)=>{
+    const cb = '__gv'+(++cbSeq)+'_'+Date.now();
+    const url = 'https://docs.google.com/spreadsheets/d/'+country.id+'/gviz/tq?gid='+country.gid+'&headers=0&range='+range+
+      '&tqx=out:json;responseHandler:'+cb+'&_='+Date.now();
+    const script = document.createElement('script');
+    let done = false;
+    const cleanup = ()=>{ clearTimeout(timer); try{ delete window[cb]; }catch(e){ window[cb] = undefined; } script.remove(); };
+    window[cb] = (data)=>{
+      done = true; cleanup();
+      if(!data || data.status!=='ok') reject(new Error('Google Sheets devolvió un error ('+(data && data.errors && data.errors[0] && (data.errors[0].detailed_message||data.errors[0].message) || 'sin detalle')+')'));
+      else resolve(data.table);
+    };
+    script.src = url;
+    script.onerror = ()=>{ if(!done){ cleanup(); reject(new Error('No se pudo conectar con Google Sheets.')); } };
+    const timer = setTimeout(()=>{ if(!done){ done = true; window[cb] = function(){}; script.remove(); reject(new Error('Tiempo de espera agotado conectando con Google Sheets.')); } }, 45000);
+    document.head.appendChild(script);
+  });
+}
+// reintenta una vez (con pausa) si falla un bloque, para que un corte puntual no tire toda la carga
+function gvizRetry(country, range){
+  return gviz(country, range).catch(()=> new Promise(r=>setTimeout(r, 1500)).then(()=>gviz(country, range)));
+}
+let activeReq = 0; const reqQueue = [];
+function limited(fn){
+  return new Promise((res, rej)=>{
+    const run = ()=>{ activeReq++; fn().then(res, rej).finally(()=>{ activeReq--; if(reqQueue.length) reqQueue.shift()(); }); };
+    if(activeReq < MAX_PARALLEL) run(); else reqQueue.push(run);
+  });
+}
+// Google tipa cada columna por mayoría y borra los valores del tipo minoritario.
+// En CL/UY la columna Order req. tiene fechas viejas → los textos "Q1-2027" se pierden en bloques grandes.
+// Si en un bloque Order no es texto y hay filas de estos estados con Order vacío, se divide y se reintenta.
+async function fetchRange(country, idx, start, end){
+  const table = await limited(()=>gvizRetry(country, 'A'+start+':ZZ'+end));
+  const size = end - start + 1;
+  const rows = (table.rows||[]).map(r=>r.c||[]);
+  const oc = table.cols && table.cols[idx.order];
+  const suspicious = oc && oc.type!=='string' &&
+    rows.some(c=>isEmptyCell(c[idx.order]) && stateOf(cellText(c[idx.estado])) && !isEmptyCell(c[idx.modelo]));
+  if(suspicious && size > MIN_CHUNK){
+    const mid = start + Math.floor(size/2) - 1;
+    const [a, b] = await Promise.all([fetchRange(country, idx, start, mid), fetchRange(country, idx, mid+1, end)]);
+    while(a.length < mid-start+1) a.push([]);
+    return a.concat(b);
+  }
+  return rows;
+}
+async function loadCountry(country){
+  const head = await limited(()=>gvizRetry(country, 'A2:ZZ2'));
+  const hrow = (head.rows && head.rows[0] && head.rows[0].c) || [];
+  const names = hrow.map(c=>normHeader(cellRaw(c)));
+  if(!names.some(Boolean) && head.cols) head.cols.forEach((c,i)=>{ names[i] = normHeader(c.label); });
+  const found = {};
+  names.forEach((n,i)=>{ if(n && !(n in found)) found[n] = i; });
+  const want = Object.assign({}, COLS, {ingreso: country.ingreso, aduana: country.aduana});
+  const idx = {};
+  Object.entries(want).forEach(([k,h])=>{
+    const hit = [].concat(h).find(a=>a in found);
+    if(hit) idx[k] = found[hit];
+  });
+  // si renombran la columna de ingreso (AR: "delyvery date - INGRESO DEPOSITO"): primero nombre completo, si no la única que la contenga
+  if(idx.ingreso==null){
+    const t = normHeader(country.ingreso);
+    const exact = ['DELYVERY DATE - '+t, 'DELIVERY DATE - '+t].map(a=>names.indexOf(a)).find(i=>i>=0);
+    const alt = exact!=null ? [[null, exact]] : names.map((n,i)=>[n,i]).filter(([n])=>n && n.includes(t));
+    if(alt.length===1) idx.ingreso = alt[0][1];
+  }
+  const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(want[k])[0]);
+  if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
+
+  let rows = []; let start = 3; const WAVE = 4;
+  for(let guard=0; guard<100; guard++){
+    const starts = Array.from({length:WAVE}, (_,i)=>start + i*CHUNK);
+    const parts = await Promise.all(starts.map(s=>fetchRange(country, idx, s, s+CHUNK-1)));
+    let end = false;
+    for(const p of parts){
+      if(!p.length){ end = true; break; }
+      const pad = p.slice(); while(pad.length < CHUNK) pad.push([]);
+      rows = rows.concat(pad);
+    }
+    if(end) break;
+    start += WAVE*CHUNK;
+  }
+  return buildRows(country, idx, rows);
+}
+
+function buildRows(country, idx, rawRows){
+  const out = [];
+  const outside = {};      // clave base → estado actual de filas que NO están en estados de compras
+  const seen = {};
+  let leidas = 0;
+  rawRows.forEach((c, i)=>{
+    if(!c.length) return;
+    leidas++;
+    const g = (k)=> idx[k]==null ? null : c[idx[k]];
+    const estadoTxt = cellText(g('estado'));
+    const estado = stateOf(estadoTxt);
+    if(!estado){
+      if(estadoTxt && !isEmptyCell(g('modelo'))){
+        const b = rowBaseKey(orderText(g('order')), cellText(g('pi')), cellText(g('producto')), cellText(g('modelo')));
+        if(!(b in outside)) outside[b] = estadoTxt;
+      }
+      return;
+    }
+    const producto = cellText(g('producto')) || '(sin producto)';
+    const modeloUp = cellText(g('modelo')).toUpperCase();
+    if(EXCLUDE_PRODUCT_TOKENS.some(t=>producto.toUpperCase().includes(t) || modeloUp.includes(t))) return;
+    const nec = parseNecesidad(g('nec'));
+    // Solo PRODUCCION refleja fecha de ingreso; Stock China y Nuevas compras van sin fecha
+    const fecha = estado==='PROD' ? dateCell(g('ingreso')) : null;
+    let sem = null;
+    if(estado==='PROD' && fecha) sem = nec ? classify(fecha, nec) : 'SINNEC';
+    const base = rowBaseKey(orderText(g('order')), cellText(g('pi')), cellText(g('producto')), cellText(g('modelo')));
+    seen[base] = (seen[base]||0) + 1;
+    out.push({
+      key: base+'#'+seen[base],
+      base,
+      fila: i+3,
+      estado,
+      order: orderText(g('order')) || '(sin order req.)',
+      pi: cellText(g('pi')),
+      proveedor: cellText(g('proveedor')),
+      marca: cellText(g('marca')) || '(sin marca)',
+      producto,
+      modelo: cellText(g('modelo')) || '(sin modelo)',
+      cantidad: numCell(g('cantidad')),
+      fob: numCell(g('fob')),
+      cbm: numCell(g('cbm')),
+      aduana: numCell(g('aduana')),
+      necLabel: nec ? nec.label : (cellText(g('nec')) || ''),
+      fecha,
+      sem,
+      ...deriveDateFields(fecha)
+    });
+  });
+  return {rows: out, outside, meta:{loadedAt:new Date(), leidas, usadas:out.length}};
+}
+// Identificador de un registro para comparar entre visitas: Order req. + PI + Producto + Modelo
+function rowBaseKey(order, pi, producto, modelo){
+  return [order, pi, producto, modelo].map(s=>String(s||'').trim().toUpperCase()).join('|');
+}
+
+/* ================= cambios desde la última visita ================= */
+// BASELINE: datos guardados de la visita anterior (se toma una sola vez por sesión y país,
+// así los refrescos automáticos cada 30 min no "borran" los cambios detectados al abrir).
+const BASELINE = {};
+let CHANGES = new Map();   // key de fila actual → cambio
+let REMOVED = [];          // filas de la visita anterior que ya no están en el dashboard
+const DISMISSED = {};
+const CHG_RANK = {'chg-delaymulti':5, 'chg-delay1':4, 'chg-advance':3, 'chg-state':2, 'chg-new':1};
+function stLabel(k){ const d = STATE_DEFS.find(x=>x.key===k); return d ? d.label : k; }
+
+function loadPreviousSnapshot(code){
+  try{
+    const raw = localStorage.getItem(lsKey(code));
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    if(!parsed.rows || !parsed.rows.length || !parsed.rows[0].key) return null;
+    parsed.rows.forEach(r=>{ if(r.fecha) r.fecha = new Date(r.fecha); });
+    return {rows: parsed.rows, loadedAt: new Date(parsed.meta.loadedAt)};
+  }catch(e){ return null; }
+}
+function weekDelta(oldKey, newKey){
+  const [oy, ow] = oldKey.split('-W').map(Number);
+  const [ny, nw] = newKey.split('-W').map(Number);
+  return Math.round((isoWeekMonday(ny, nw) - isoWeekMonday(oy, ow)) / (7*86400000));
+}
+function computeChanges(prevRows, newRows, outside){
+  const map = new Map(); const removed = [];
+  if(!prevRows || !prevRows.length) return {map, removed};
+  const prevMap = new Map(prevRows.map(r=>[r.key, r]));
+  const newKeys = new Set(newRows.map(r=>r.key));
+  newRows.forEach(r=>{
+    const p = prevMap.get(r.key);
+    let ch = null;
+    if(!p) ch = {type:'new', cls:'chg-new'};
+    else if(p.estado !== r.estado) ch = {type:'state', cls:'chg-state', from:p.estado, to:r.estado, oldFecha:p.fecha, newFecha:r.fecha};
+    else if(r.estado==='PROD'){
+      if(p.weekKey && r.weekKey && p.weekKey!==r.weekKey){
+        const d = weekDelta(p.weekKey, r.weekKey);
+        if(d) ch = {type:'date', cls: d<0 ? 'chg-advance' : (d===1 ? 'chg-delay1' : 'chg-delaymulti'), delta:d,
+          oldWeek:p.weekLabel.replace(/\s*\(.*\)/,''), newWeek:r.weekLabel.replace(/\s*\(.*\)/,''), oldFecha:p.fecha, newFecha:r.fecha};
+      }
+      else if(!p.weekKey && r.weekKey) ch = {type:'datenew', cls:'chg-state', newFecha:r.fecha};
+      else if(p.weekKey && !r.weekKey) ch = {type:'dateremoved', cls:'chg-state', oldFecha:p.fecha};
+    }
+    if(ch) map.set(r.key, ch);
+  });
+  prevRows.forEach(p=>{
+    if(newKeys.has(p.key)) return;
+    removed.push({row:p, to: (outside && outside[p.base]) || null});
+  });
+  return {map, removed};
+}
+function changeText(ch){
+  const f = (d)=> d ? fmtDateFull(d instanceof Date ? d : new Date(d)) : '—';
+  switch(ch.type){
+    case 'date': return (ch.delta<0 ? 'Se adelantó '+Math.abs(ch.delta) : 'Se atrasó '+ch.delta)+' sem. ('+ch.oldWeek+' → '+ch.newWeek+' · '+f(ch.oldFecha)+' → '+f(ch.newFecha)+')';
+    case 'state': return stLabel(ch.from)+' → '+stLabel(ch.to)+(ch.to==='PROD' ? (ch.newFecha ? ' · ingreso '+f(ch.newFecha) : ' · sin fecha de ingreso') : '');
+    case 'datenew': return 'Se cargó fecha de ingreso: '+f(ch.newFecha);
+    case 'dateremoved': return 'Se borró la fecha de ingreso (era '+f(ch.oldFecha)+')';
+    case 'new': return 'Ingresó al dashboard';
+  }
+  return '';
+}
+function passesDims(r){
+  return ['producto','modelo','marca','order','estado'].every(dim=> !isNarrowed(dim) || filters[dim].has(r[dim]));
+}
+function renderChangesBanner(filtered){
+  const banner = document.getElementById('changesBanner');
+  const list = document.getElementById('changesBannerList');
+  list.innerHTML = '';
+  if(DISMISSED[CURRENT_COUNTRY] || (!CHANGES.size && !REMOVED.length)){ banner.style.display = 'none'; return; }
+  const cols = buildColumns(filtered);
+  const sections = [
+    {id:'adv',  label:'Adelantos de ingreso',          cls:'chg-advance',    items:[]},
+    {id:'d1',   label:'Atrasos de 1 semana',            cls:'chg-delay1',     items:[]},
+    {id:'dm',   label:'Atrasos de 2 o más semanas',     cls:'chg-delaymulti', items:[]},
+    {id:'st',   label:'Pasajes de estado',              cls:'chg-state',      items:[]},
+    {id:'fd',   label:'Fecha de ingreso cargada / borrada', cls:'chg-state',  items:[]},
+    {id:'new',  label:'Ingresaron al dashboard',        cls:'chg-new',        items:[]},
+    {id:'out',  label:'Salieron del dashboard',         cls:'chg-new',        items:[]}
+  ];
+  const sec = (id)=>sections.find(s=>s.id===id);
+  filtered.forEach(r=>{
+    const ch = CHANGES.get(r.key);
+    if(!ch) return;
+    const id = ch.type==='date' ? (ch.delta<0 ? 'adv' : (ch.delta===1 ? 'd1' : 'dm')) :
+               ch.type==='state' ? 'st' : (ch.type==='new' ? 'new' : 'fd');
+    sec(id).items.push({r, ch, sort: ch.type==='state' ? ch.from+ch.to : (ch.type==='date' ? String(100+Math.abs(ch.delta)) : '')});
+  });
+  REMOVED.forEach(x=>{ if(passesDims(x.row)) sec('out').items.push({r:x.row, to:x.to, sort:x.to||'~'}); });
+
+  const total = sections.reduce((s,x)=>s+x.items.length, 0);
+  if(!total){ banner.style.display = 'none'; return; }
+  const base = BASELINE[CURRENT_COUNTRY];
+  document.getElementById('changesBannerTitle').textContent = total+' cambio'+(total>1?'s':'')+' desde tu última visita';
+  document.getElementById('changesBannerSub').textContent = base ? ' · comparado con los datos del '+base.loadedAt.toLocaleDateString('es-AR')+' '+base.loadedAt.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) : '';
+
+  sections.forEach(s=>{
+    if(!s.items.length) return;
+    s.items.sort((a,b)=> a.sort.localeCompare(b.sort) || a.r.producto.localeCompare(b.r.producto,'es') || a.r.modelo.localeCompare(b.r.modelo,'es'));
+    const det = document.createElement('details');
+    if(s.items.length <= 8 && s.id!=='new' && s.id!=='out') det.open = true;
+    const sum = document.createElement('summary');
+    sum.innerHTML = '<span class="cb-dot '+s.cls+'" style="background:'+({'chg-advance':'#1baf7a','chg-delay1':'#eda100','chg-delaymulti':'#d03b3b','chg-state':'#5b7fb8','chg-new':'#9a9893'}[s.cls])+'"></span>'+
+      escHtml(s.label)+' ('+s.items.length+')';
+    det.appendChild(sum);
+    const ul = document.createElement('div'); ul.className = 'cb-list';
+    s.items.forEach(it=>{
+      const r = it.r;
+      const line = document.createElement('div'); line.className = 'cb-item';
+      const who = document.createElement('span');
+      who.innerHTML = '<b>'+escHtml(r.order)+'</b> · '+escHtml(r.producto)+' '+escHtml(r.modelo)+' · '+fmtInt(r.cantidad)+' u · ';
+      if(s.id!=='out'){
+        who.className = 'cb-link';
+        who.title = 'Ver detalle';
+        who.onclick = ()=>openDetail(r.producto, r.modelo, colKeyOf(r), cols, filtered);
+      }
+      line.appendChild(who);
+      const tag = document.createElement('span');
+      tag.className = 'chg-tag '+s.cls;
+      tag.textContent = s.id==='out'
+        ? (stLabel(r.estado)+' → '+(it.to ? it.to : 'no se encontró en el Sheet (¿cambió Order/PI/modelo o se borró?)'))
+        : changeText(it.ch);
+      line.appendChild(tag);
+      ul.appendChild(line);
+    });
+    det.appendChild(ul);
+    list.appendChild(det);
+  });
+  banner.style.display = 'block';
+}
+document.getElementById('changesBannerClose').onclick = ()=>{ DISMISSED[CURRENT_COUNTRY] = true; document.getElementById('changesBanner').style.display = 'none'; };
+
+/* ================= columnas de la planilla ================= */
+// Clave de columna: 'STOCK' | 'NUEVA' | 'PRODSF' (producción sin fecha) | weekKey
+function colKeyOf(r){
+  if(r.estado==='STOCK') return 'STOCK';
+  if(r.estado==='NUEVA') return 'NUEVA';
+  return r.weekKey || 'PRODSF';
+}
+function buildColumns(filtered){
+  const weekMap = new Map();
+  filtered.forEach(r=>{ if(r.weekKey && !weekMap.has(r.weekKey)) weekMap.set(r.weekKey, {label:r.weekLabel, monthKey:r.monthKey, monthLabel:r.monthLabel}); });
+  const weekKeys = [...weekMap.keys()].sort((a,b)=>a.localeCompare(b));
+  const fixed = [
+    {key:'STOCK', label:'STOCK CHINA', cls:'fixedcol'},
+    {key:'NUEVA', label:'COMPRAS NO CONFIRMADAS', cls:'fixedcol nueva'}
+  ];
+  if(filtered.some(r=>r.estado==='PROD' && !r.weekKey)) fixed.push({key:'PRODSF', label:'PRODUCCIÓN SIN FECHA INGRESO', cls:''});
+  const monthGroups = [];
+  let cur = null;
+  weekKeys.forEach(wk=>{
+    const info = weekMap.get(wk);
+    if(!cur || cur.monthKey!==info.monthKey){ cur = {monthKey:info.monthKey, monthLabel:info.monthLabel, weeks:[]}; monthGroups.push(cur); }
+    cur.weeks.push(wk);
+  });
+  return {fixed, weekKeys, weekMap, monthGroups, allKeys: fixed.map(f=>f.key).concat(weekKeys)};
+}
+function colTitle(key, cols){
+  const f = cols.fixed.find(x=>x.key===key);
+  if(f) return f.label;
+  const w = cols.weekMap.get(key);
+  return w ? 'Producción · '+w.label+' · '+w.monthLabel : key;
+}
+function groupRows(filtered){
+  const map = new Map();
+  filtered.forEach(r=>{
+    const key = r.producto+'||'+r.modelo;
+    if(!map.has(key)) map.set(key, {producto:r.producto, modelo:r.modelo, cells:{}, total:0});
+    const g = map.get(key);
+    const ck = colKeyOf(r);
+    if(!g.cells[ck]) g.cells[ck] = {cant:0, cbm:0, sem:null, semQty:{}, chg:''};
+    const cell = g.cells[ck];
+    cell.cant += r.cantidad; cell.cbm += r.cbm;
+    if(r.sem){ cell.semQty[r.sem] = (cell.semQty[r.sem]||0) + r.cantidad; cell.sem = aggSem(cell.semQty).sem; }
+    const ch = CHANGES.get(r.key);
+    if(ch && (CHG_RANK[ch.cls]||0) > (CHG_RANK[cell.chg]||0)) cell.chg = ch.cls;
+    g.total += r.cantidad;
+  });
+  return [...map.values()].sort((a,b)=> a.producto.localeCompare(b.producto,'es') || a.modelo.localeCompare(b.modelo,'es'));
+}
+
+/* ================= filtros ================= */
+const FILTER_DIMS = [
+  {key:"producto", label:"Producto"},
+  {key:"modelo", label:"Modelo"},
+  {key:"marca", label:"Marca"},
+  {key:"order", label:"Order req."},
+  {key:"estado", label:"Estado"},
+  {key:"sem", label:"Semáforo"},
+  {key:"semana", label:"Semana de ingreso"},
+  {key:"mes", label:"Mes de ingreso"},
+  {key:"anio", label:"Año"}
+];
+function buildFilterOptions(rows){
+  const uniq = (arr)=>[...new Set(arr)].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+  const asOpts = (arr)=>arr.map(v=>({value:v,label:v}));
+  const weekMap = new Map(); rows.forEach(r=>{ if(r.weekKey && !weekMap.has(r.weekKey)) weekMap.set(r.weekKey, r.weekLabel); });
+  const monthMap = new Map(); rows.forEach(r=>{ if(r.monthKey && !monthMap.has(r.monthKey)) monthMap.set(r.monthKey, r.monthLabel); });
+  return {
+    producto: asOpts(uniq(rows.map(r=>r.producto))),
+    modelo: asOpts(uniq(rows.map(r=>r.modelo))),
+    marca: asOpts(uniq(rows.map(r=>r.marca))),
+    order: asOpts(uniq(rows.map(r=>r.order))),
+    estado: STATE_DEFS.map(d=>({value:d.key, label:d.label, color:d.color})),
+    sem: Object.keys(SEM).map(k=>({value:k, label:SEM[k].short, color:SEM[k].color})),
+    semana: [...weekMap.keys()].sort().map(k=>({value:k, label:weekMap.get(k)})),
+    mes: [...monthMap.keys()].sort().map(k=>({value:k, label:monthMap.get(k)})),
+    anio: [...new Set(rows.filter(r=>r.isoYear).map(r=>String(r.isoYear)))].sort().map(v=>({value:v,label:v}))
+  };
+}
+function resetFiltersToAll(options){
+  const f = {};
+  for(const dim of Object.keys(options)) f[dim] = new Set(options[dim].map(o=>o.value));
+  return f;
+}
+function isNarrowed(dim){ return filters[dim] && filters[dim].size < (FILTER_OPTIONS[dim]||[]).length; }
+function isFilteredActive(){ return Object.keys(filters).some(isNarrowed); }
+function applyFilters(rows){
+  return rows.filter(r=>{
+    if(!filters.producto.has(r.producto)) return false;
+    if(!filters.modelo.has(r.modelo)) return false;
+    if(!filters.marca.has(r.marca)) return false;
+    if(!filters.order.has(r.order)) return false;
+    if(!filters.estado.has(r.estado)) return false;
+    // semáforo / semana / mes / año solo aplican a filas con fecha; si se acotan, las filas sin fecha salen
+    if(r.sem){ if(!filters.sem.has(r.sem)) return false; } else if(isNarrowed('sem')) return false;
+    if(r.isoYear!=null){ if(!filters.anio.has(String(r.isoYear))) return false; } else if(isNarrowed('anio')) return false;
+    if(r.weekKey){ if(!filters.semana.has(r.weekKey)) return false; } else if(isNarrowed('semana')) return false;
+    if(r.monthKey){ if(!filters.mes.has(r.monthKey)) return false; } else if(isNarrowed('mes')) return false;
+    return true;
+  });
+}
+function renderFilterBar(){
+  const bar = document.getElementById('filterBar');
+  bar.innerHTML = "";
+  FILTER_DIMS.forEach(dim=>bar.appendChild(buildMultiSelect(dim.key, dim.label)));
+  const clearBtn = document.createElement('button');
+  clearBtn.className = 'clear-link';
+  clearBtn.textContent = 'Limpiar filtros';
+  clearBtn.onclick = ()=>{ filters = resetFiltersToAll(FILTER_OPTIONS); renderFilterBar(); renderAll(); };
+  bar.appendChild(clearBtn);
+}
+function filterValText(dimKey, options){
+  const sel = filters[dimKey];
+  if(sel.size === options.length) return 'Todos';
+  if(sel.size === 0) return 'Ninguno';
+  const labels = options.filter(o=>sel.has(o.value)).map(o=>o.label);
+  if(sel.size === 1) return labels[0];
+  const joined = labels.join(', ');
+  return joined.length <= 32 ? joined : sel.size+' seleccionados';
+}
+function buildMultiSelect(dimKey, label){
+  const options = FILTER_OPTIONS[dimKey] || [];
+  const wrap = document.createElement('div'); wrap.className = 'msel';
+  const btn = document.createElement('button'); btn.className = 'msel-btn';
+  if(filters[dimKey].size !== options.length) btn.classList.add('active');
+  btn.innerHTML = '<span><span class="lbl">'+escHtml(label)+'</span><span class="val"></span></span><span>▾</span>';
+  const valEl = btn.querySelector('.val');
+  valEl.textContent = valEl.title = filterValText(dimKey, options);
+
+  const panel = document.createElement('div'); panel.className = 'msel-panel';
+  const search = document.createElement('input');
+  search.className = 'msel-search'; search.placeholder = 'Buscar...'; search.type = 'text'; search.autocomplete = 'off';
+  panel.appendChild(search);
+  const actions = document.createElement('div'); actions.className = 'msel-actions';
+  const selAllBtn = document.createElement('button'); selAllBtn.textContent='Todos';
+  const selNoneBtn = document.createElement('button'); selNoneBtn.textContent='Ninguno';
+  actions.appendChild(selAllBtn); actions.appendChild(selNoneBtn);
+  panel.appendChild(actions);
+  const hint = document.createElement('div'); hint.className = 'msel-hint';
+  hint.textContent = 'Click: ver solo esta opcion · tilde: sumar varias';
+  panel.appendChild(hint);
+  const list = document.createElement('div'); list.className = 'msel-list';
+  panel.appendChild(list);
+
+  function refreshBtnLabel(){
+    btn.classList.toggle('active', filters[dimKey].size !== options.length);
+    valEl.textContent = valEl.title = filterValText(dimKey, options);
+  }
+  function renderList(filterText){
+    list.innerHTML = '';
+    const ft = (filterText||'').toLowerCase();
+    const shown = options.filter(o=>!ft || o.label.toLowerCase().includes(ft));
+    if(!shown.length){ const e=document.createElement('div'); e.className='msel-empty'; e.textContent='Sin resultados'; list.appendChild(e); return; }
+    shown.forEach(o=>{
+      const item = document.createElement('div'); item.className = 'msel-item';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = filters[dimKey].has(o.value);
+      cb.onclick = (e)=>{
+        e.stopPropagation();
+        if(cb.checked) filters[dimKey].add(o.value); else filters[dimKey].delete(o.value);
+        refreshBtnLabel(); renderAll();
+      };
+      item.appendChild(cb);
+      if(o.color){ const dot=document.createElement('span'); dot.className='dot'; dot.style.background=o.color; item.appendChild(dot); }
+      const txt = document.createElement('span'); txt.textContent = o.label; item.appendChild(txt);
+      item.addEventListener('click', (e)=>{
+        if(e.target===cb) return;
+        filters[dimKey] = new Set([o.value]);
+        refreshBtnLabel(); renderList(search.value); renderAll();
+      });
+      list.appendChild(item);
+    });
+  }
+  selAllBtn.onclick = ()=>{ options.forEach(o=>filters[dimKey].add(o.value)); renderList(search.value); refreshBtnLabel(); renderAll(); };
+  selNoneBtn.onclick = ()=>{ filters[dimKey].clear(); renderList(search.value); refreshBtnLabel(); renderAll(); };
+  search.oninput = ()=>renderList(search.value);
+  renderList('');
+  panel.addEventListener('click', e=>e.stopPropagation());
+  btn.onclick = (e)=>{
+    e.stopPropagation();
+    document.querySelectorAll('.msel-panel.open').forEach(p=>{ if(p!==panel) p.classList.remove('open'); });
+    panel.classList.toggle('open');
+    if(panel.classList.contains('open')) search.focus();
+  };
+  wrap.appendChild(btn); wrap.appendChild(panel);
+  return wrap;
+}
+document.addEventListener('click', ()=>document.querySelectorAll('.msel-panel.open').forEach(p=>p.classList.remove('open')));
+
+/* ================= render ================= */
+function renderCards(filtered){
+  const active = isFilteredActive();
+  const pref = active ? 'parcial' : 'total';
+  const sub = (active ? 'según filtro aplicado' : 'stock China + no confirmadas + producción') + ' · ' + filtered.length + ' registros';
+  const sum = (k)=>filtered.reduce((s,r)=>s+r[k],0);
+  document.getElementById('cantLabel').textContent = 'Cantidad '+pref;
+  document.getElementById('cantValue').textContent = fmtInt(sum('cantidad'));
+  document.getElementById('cantSub').textContent = sub;
+  document.getElementById('fobLabel').textContent = 'FOB Supplier '+pref;
+  document.getElementById('fobValue').textContent = fmtUsd(sum('fob'));
+  document.getElementById('fobSub').textContent = sub;
+  document.getElementById('cbmLabel').textContent = 'CBM '+pref;
+  document.getElementById('cbmValue').textContent = fmtNum1(sum('cbm'));
+  const cbmSin = filtered.filter(r=>!r.cbm).length;
+  document.getElementById('cbmSub').textContent = cbmSin ? (cbmSin+' registros sin CBM cargado') : 'todos los registros con CBM';
+}
+function renderLegend(){
+  const el = document.getElementById('legend');
+  el.innerHTML = '<span><b>Semáforo producción (ingreso vs necesidad de ventas · celda verde si ≥ 85% de la cantidad está a tiempo):</b></span>' +
+    Object.values(SEM).map(s=>'<span><i style="background:'+s.color+'"></i>'+escHtml(s.short)+'</span>').join('') +
+    '<span class="sep"></span><span style="color:var(--muted)">Click en una celda para ver Order req. y CBM</span>';
+}
+function cellContent(v, sem){
+  const wrap = document.createElement('span');
+  wrap.style.cssText = 'display:inline-flex; align-items:center; gap:4px; justify-content:flex-end; width:100%;';
+  const txt = document.createElement('span'); txt.textContent = fmtInt(v);
+  wrap.appendChild(txt);
+  if(sem){
+    const dot = document.createElement('span');
+    dot.style.cssText = 'display:inline-block;width:8px;height:8px;border-radius:50%;background:'+SEM[sem].color+';flex:none;';
+    dot.title = SEM[sem].label;
+    wrap.appendChild(dot);
+  }
+  return wrap;
+}
+function renderTable(filtered){
+  const table = document.getElementById('pivotTable');
+  table.innerHTML = '';
+  const cols = buildColumns(filtered);
+  const groups = groupRows(filtered);
+
+  const thead = document.createElement('thead');
+  const monthRow = document.createElement('tr'); monthRow.className='month-row';
+  const th = (txt, cls, rs, cs)=>{ const e=document.createElement('th'); if(cls) e.className=cls; if(rs) e.rowSpan=rs; if(cs) e.colSpan=cs; e.textContent=txt; return e; };
+  monthRow.appendChild(th('Producto','producto',2));
+  monthRow.appendChild(th('Modelo','modelo',2));
+  cols.fixed.forEach(f=>monthRow.appendChild(th(f.label, f.cls, 2)));
+  cols.monthGroups.forEach(g=>monthRow.appendChild(th(g.monthLabel, '', 0, g.weeks.length)));
+  monthRow.appendChild(th('Total','total',2));
+  thead.appendChild(monthRow);
+  const weekRow = document.createElement('tr'); weekRow.className='week-row';
+  cols.weekKeys.forEach(wk=>{
+    const info = cols.weekMap.get(wk);
+    const m = info.label.match(/\(([^)]+)\)/);
+    const e = document.createElement('th'); e.title = info.label;
+    const l1 = document.createElement('div'); l1.style.fontWeight='700'; l1.textContent = info.label.replace(/\s*\(.*\)/,'');
+    const l2 = document.createElement('div'); l2.style.cssText='font-weight:400;color:var(--muted);font-size:10px;margin-top:1px;'; l2.textContent = m? m[1] : '';
+    e.appendChild(l1); e.appendChild(l2);
+    weekRow.appendChild(e);
+  });
+  thead.appendChild(weekRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  let lastProd = null;
+  groups.forEach(g=>{
+    const tr = document.createElement('tr');
+    const tdP = document.createElement('td'); tdP.className='producto'; tdP.textContent = (g.producto===lastProd) ? '' : g.producto; lastProd = g.producto;
+    const tdM = document.createElement('td'); tdM.className='modelo'; tdM.textContent = g.modelo;
+    tr.appendChild(tdP); tr.appendChild(tdM);
+    cols.allKeys.forEach(ck=>{
+      const td = document.createElement('td');
+      const cell = g.cells[ck];
+      const isFixed = ck==='STOCK' || ck==='NUEVA';
+      if(cell && cell.cant){
+        td.appendChild(cellContent(cell.cant, cell.sem));
+        td.className = 'cant-clickable'+(isFixed?' fixedcol':'')+(cell.chg?' '+cell.chg:'');
+        const semTxt = semPctText(cell.semQty);
+        td.title = 'CBM: '+fmtNum1(cell.cbm)+(semTxt?'\nSemáforo: '+semTxt:'')+(cell.chg?'\nTiene cambios desde tu última visita':'');
+        td.onclick = ()=>openDetail(g.producto, g.modelo, ck, cols, filtered);
+      } else { td.textContent = '—'; td.className = 'cant0'+(isFixed?' fixedcol':''); }
+      tr.appendChild(td);
+    });
+    const tdT = document.createElement('td'); tdT.className='total'; tdT.textContent = fmtInt(g.total);
+    tdT.classList.add('cant-clickable'); tdT.onclick = ()=>openDetail(g.producto, g.modelo, null, cols, filtered);
+    tr.appendChild(tdT);
+    tbody.appendChild(tr);
+  });
+  if(!groups.length){
+    const tr = document.createElement('tr'); const td = document.createElement('td');
+    td.colSpan = 3 + cols.allKeys.length; td.style.cssText='text-align:center;color:var(--muted);padding:20px;';
+    td.textContent = 'No hay registros que coincidan con los filtros seleccionados.';
+    tr.appendChild(td); tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+
+  const tfoot = document.createElement('tfoot');
+  [['TOTAL','cant',fmtInt,'cant-row'],['CBM','cbm',fmtNum1,'cbm-row']].forEach(([lbl,field,fmt,cls])=>{
+    const tr = document.createElement('tr'); tr.className = cls;
+    const a = document.createElement('td'); a.className='producto'; a.textContent=lbl;
+    const b = document.createElement('td'); b.className='modelo';
+    tr.appendChild(a); tr.appendChild(b);
+    let grand = 0;
+    cols.allKeys.forEach(ck=>{
+      let s = 0; groups.forEach(g=>{ if(g.cells[ck]) s += g.cells[ck][field]; });
+      grand += s;
+      const td = document.createElement('td'); td.textContent = s ? fmt(s) : '—'; tr.appendChild(td);
+    });
+    const t = document.createElement('td'); t.className='total'; t.textContent = fmt(grand); tr.appendChild(t);
+    tfoot.appendChild(tr);
+  });
+  table.appendChild(tfoot);
+
+  document.getElementById('tcNote').textContent = groups.length+' combinaciones producto/modelo · '+cols.weekKeys.length+' semanas de ingreso';
+}
+
+/* ================= pop-up detalle ================= */
+function openDetail(producto, modelo, colKey, cols, filtered){
+  const rows = filtered.filter(r=>r.producto===producto && r.modelo===modelo && (colKey===null || colKeyOf(r)===colKey))
+    .sort((a,b)=> (a.fecha?a.fecha.getTime():0)-(b.fecha?b.fecha.getTime():0) || a.order.localeCompare(b.order,'es',{numeric:true}));
+  document.getElementById('detModalTitle').textContent = producto+' — '+modelo;
+  document.getElementById('detModalSub').textContent = colKey===null ? 'Todas las columnas' : colTitle(colKey, cols);
+  const showProd = rows.some(r=>r.estado==='PROD');
+  const showEstado = colKey===null;
+  let h = '<table class="det"><thead><tr><th>Order req.</th>'+(showEstado?'<th>Estado</th>':'')+'<th>PI</th><th>Proveedor</th><th class="num">Cantidad</th><th class="num">CBM</th><th class="num">FOB Supplier</th><th>Necesidad ventas</th>';
+  if(showProd) h += '<th>Ingreso depósito</th><th>Semáforo</th>';
+  const showChg = rows.some(r=>CHANGES.has(r.key));
+  if(showChg) h += '<th>Cambio desde última visita</th>';
+  h += '</tr></thead><tbody>';
+  let tc=0, tb=0, tf=0;
+  rows.forEach(r=>{
+    tc+=r.cantidad; tb+=r.cbm; tf+=r.fob;
+    const st = STATE_DEFS.find(d=>d.key===r.estado);
+    h += '<tr><td class="order">'+escHtml(r.order)+'</td>';
+    if(showEstado) h += '<td><span class="sem-pill"><i style="background:'+st.color+'"></i>'+escHtml(st.label)+'</span></td>';
+    h += '<td>'+escHtml(r.pi||'—')+'</td><td>'+escHtml(r.proveedor||'—')+'</td>'+
+      '<td class="num">'+fmtInt(r.cantidad)+'</td><td class="num">'+(r.cbm?fmtNum1(r.cbm):'—')+'</td><td class="num">'+(r.fob?fmtUsd(r.fob):'—')+'</td>'+
+      '<td>'+escHtml(r.necLabel||'—')+'</td>';
+    if(showProd){
+      h += '<td>'+(r.fecha?fmtDateFull(r.fecha):'—')+'</td>';
+      h += '<td>'+(r.sem?'<span class="sem-pill"><i style="background:'+SEM[r.sem].color+'"></i>'+SEM[r.sem].short+'</span>':'—')+'</td>';
+    }
+    if(showChg){
+      const ch = CHANGES.get(r.key);
+      h += '<td>'+(ch ? '<span class="chg-tag '+ch.cls+'">'+escHtml(changeText(ch))+'</span>' : '—')+'</td>';
+    }
+    h += '</tr>';
+  });
+  const lead = 1+(showEstado?1:0)+2;
+  h += '</tbody><tfoot><tr><td colspan="'+lead+'">Total ('+rows.length+' registros)</td><td class="num">'+fmtInt(tc)+'</td><td class="num">'+fmtNum1(tb)+'</td><td class="num">'+fmtUsd(tf)+'</td><td colspan="'+((showProd?3:1)+(showChg?1:0))+'"></td></tr></tfoot></table>';
+  const semQty = {};
+  rows.forEach(r=>{ if(r.sem) semQty[r.sem] = (semQty[r.sem]||0) + r.cantidad; });
+  const agg = aggSem(semQty);
+  if(agg.sem){
+    h += '<div style="margin-top:12px; padding:8px 12px; border-radius:8px; background:#f3f4f6; font-size:12.5px; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">'+
+      '<span class="sem-pill"><i style="background:'+SEM[agg.sem].color+'"></i>Semáforo de la celda: '+SEM[agg.sem].short+'</span>'+
+      '<span style="color:var(--text-secondary)">'+escHtml(semPctText(semQty))+'</span>'+
+      '<span style="color:var(--muted); font-size:11.5px;">Regla: verde si A tiempo ≥ 85% de la cantidad · amarillo si A tiempo + Riesgo ≥ 85% · si no, rojo</span></div>';
+  }
+  document.getElementById('detModalBody').innerHTML = h;
+  document.getElementById('detModalOverlay').style.display = 'flex';
+}
+document.getElementById('detModalClose').onclick = ()=>{ document.getElementById('detModalOverlay').style.display = 'none'; };
+document.getElementById('detModalOverlay').onclick = (e)=>{ if(e.target.id==='detModalOverlay') e.currentTarget.style.display = 'none'; };
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') document.getElementById('detModalOverlay').style.display = 'none'; });
+
+/* ================= export ================= */
+function exportToExcel(filtered){
+  const cols = buildColumns(filtered);
+  const groups = groupRows(filtered);
+  let html = '<table border="1"><thead><tr><th>Producto</th><th>Modelo</th>';
+  cols.fixed.forEach(f=>{ html += '<th>'+escHtml(f.label)+'</th>'; });
+  cols.monthGroups.forEach(m=>{ html += '<th colspan="'+m.weeks.length+'">'+escHtml(m.monthLabel)+'</th>'; });
+  html += '<th>Total</th></tr><tr><th></th><th></th>';
+  cols.fixed.forEach(()=>{ html += '<th></th>'; });
+  cols.weekKeys.forEach(wk=>{ html += '<th>'+escHtml(cols.weekMap.get(wk).label)+'</th>'; });
+  html += '<th></th></tr></thead><tbody>';
+  groups.forEach(g=>{
+    html += '<tr><td>'+escHtml(g.producto)+'</td><td>'+escHtml(g.modelo)+'</td>';
+    cols.allKeys.forEach(ck=>{ html += '<td>'+(g.cells[ck]?g.cells[ck].cant:'')+'</td>'; });
+    html += '<td>'+g.total+'</td></tr>';
+  });
+  [['TOTAL','cant'],['CBM','cbm']].forEach(([lbl,f])=>{
+    html += '<tr><td><b>'+lbl+'</b></td><td></td>'; let grand = 0;
+    cols.allKeys.forEach(ck=>{ let s=0; groups.forEach(g=>{ if(g.cells[ck]) s+=g.cells[ck][f]; }); grand+=s; html += '<td><b>'+(f==='cbm'?Math.round(s*10)/10:s)+'</b></td>'; });
+    html += '<td><b>'+(f==='cbm'?Math.round(grand*10)/10:grand)+'</b></td></tr>';
+  });
+  html += '</tbody></table>';
+  // detalle por registro
+  html += '<br><table border="1"><thead><tr><th>Order req.</th><th>Estado</th><th>PI</th><th>Proveedor</th><th>Marca</th><th>Producto</th><th>Modelo</th><th>Cantidad</th><th>CBM</th><th>FOB Supplier</th><th>Necesidad ventas</th><th>Ingreso depósito</th><th>Semáforo</th></tr></thead><tbody>';
+  filtered.forEach(r=>{
+    const st = STATE_DEFS.find(d=>d.key===r.estado);
+    html += '<tr>'+[r.order, st.label, r.pi, r.proveedor, r.marca, r.producto, r.modelo, r.cantidad, r.cbm, r.fob, r.necLabel, r.fecha?fmtDateFull(r.fecha):'', r.sem?SEM[r.sem].short:''].map(v=>'<td>'+escHtml(v==null?'':v)+'</td>').join('')+'</tr>';
+  });
+  html += '</tbody></table>';
+  const blob = new Blob(['﻿<html><head><meta charset="UTF-8"></head><body>'+html+'</body></html>'], {type:'application/vnd.ms-excel'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const ts = new Date();
+  a.href = url;
+  a.download = 'Seguimiento_Comex_Compras_'+CURRENT_COUNTRY+'_'+ts.getFullYear()+String(ts.getMonth()+1).padStart(2,'0')+String(ts.getDate()).padStart(2,'0')+'.xls';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================= estado / carga ================= */
+function renderAll(){
+  const filtered = applyFilters(ROWS);
+  renderCards(filtered);
+  renderTable(filtered);
+  renderChangesBanner(filtered);
+}
+function loadIntoState(rows, meta){
+  ROWS = rows; META = meta;
+  FILTER_OPTIONS = buildFilterOptions(ROWS);
+  filters = resetFiltersToAll(FILTER_OPTIONS);
+  renderFilterBar();
+  renderLegend();
+  renderAll();
+  const d = meta.loadedAt;
+  const ts = d.toLocaleDateString('es-AR')+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('loadStatus').textContent = 'Google Sheets (en vivo) · '+ts;
+  document.getElementById('footNote').textContent = 'Fuente: STATUS COMEX '+currentCountry().name.toUpperCase()+' · '+meta.usadas+' registros en estado En China / Stock China / Nueva compra / Producción · '+
+    'Producción ubicada por "'+currentCountry().ingreso+'" · Última carga: '+ts;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+}
+/* ---------- datos por país en memoria (los usa cada solapa y el Resumen) ---------- */
+const DATA = {};   // code → {rows, meta, changes:{map, removed}, live:bool}
+function persistData(code, rows, meta){
+  try{ localStorage.setItem(lsKey(code), JSON.stringify({rows, meta:{...meta, loadedAt:meta.loadedAt.toISOString()}})); }catch(e){}
+}
+function restoreData(code){
+  try{
+    const raw = localStorage.getItem(lsKey(code));
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    parsed.rows.forEach(r=>{ if(r.fecha) r.fecha = new Date(r.fecha); });
+    parsed.meta.loadedAt = new Date(parsed.meta.loadedAt);
+    return {rows: parsed.rows, meta: parsed.meta, changes:{map:new Map(), removed:[]}, live:false};
+  }catch(e){ return null; }
+}
+// Trae un país de Google, calcula cambios contra la visita anterior y guarda
+async function refreshCountry(country){
+  const {rows, meta, outside} = await loadCountry(country);
+  // primera carga de la sesión para este país: lo guardado es "la visita anterior"
+  if(!(country.code in BASELINE)) BASELINE[country.code] = loadPreviousSnapshot(country.code);
+  const base = BASELINE[country.code];
+  const changes = computeChanges(base && base.rows, rows, outside);
+  DATA[country.code] = {rows, meta, changes, live:true};
+  persistData(country.code, rows, meta);
+  return DATA[country.code];
+}
+function showUpdateWarning(msg){
+  const d = META && META.loadedAt;
+  const ts = d ? (d.toLocaleDateString('es-AR')+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})) : 'desconocida';
+  document.getElementById('updateWarningText').textContent = 'No se pudo actualizar ('+msg+'). Mostrando datos de las '+ts+'.';
+  document.getElementById('updateWarning').style.display = 'flex';
+}
+function hideUpdateWarning(){ document.getElementById('updateWarning').style.display = 'none'; }
+document.getElementById('updateWarningClose').onclick = hideUpdateWarning;
+
+function setBtnBusy(busy){
+  const btn = document.getElementById('btnLoad');
+  btn.disabled = busy; btn.textContent = busy ? 'Actualizando...' : 'Actualizar datos';
+}
+
+async function fetchCountry(opts){
+  const country = currentCountry();
+  if(!country) return;
+  const token = ++LOAD_TOKEN;
+  const silent = opts && opts.silent;
+  setBtnBusy(true);
+  try{
+    const d = await refreshCountry(country);
+    if(token!==LOAD_TOKEN) return;   // el usuario cambió de solapa mientras cargaba
+    CHANGES = d.changes.map; REMOVED = d.changes.removed;
+    // mantener filtros si es un refresco del mismo país
+    const prevFilters = (silent && ROWS.length) ? filters : null;
+    const prevOptions = FILTER_OPTIONS;
+    loadIntoState(d.rows, d.meta);
+    if(prevFilters){
+      Object.keys(filters).forEach(dim=>{
+        const narrowed = prevFilters[dim] && prevFilters[dim].size < (prevOptions[dim]||[]).length;
+        if(narrowed) filters[dim] = new Set([...filters[dim]].filter(v=>prevFilters[dim].has(v)));
+      });
+      renderFilterBar(); renderAll();
+    }
+    hideUpdateWarning();
+  }catch(err){
+    if(token!==LOAD_TOKEN) return;
+    if(ROWS.length) showUpdateWarning(err.message);
+    else {
+      document.getElementById('emptyStateMsg').textContent = 'No se pudo cargar desde Google Sheets: '+err.message;
+      document.getElementById('emptyState').style.display = 'block';
+    }
+  }finally{
+    if(token===LOAD_TOKEN) setBtnBusy(false);
+  }
+}
+function renderCountryTabs(){
+  const bar = document.getElementById('countryTabs');
+  bar.innerHTML = '';
+  COUNTRIES.forEach(c=>{
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'country-tab' + (c.code===CURRENT_COUNTRY ? ' active' : '');
+    tab.textContent = c.name;
+    tab.onclick = ()=>selectCountry(c);
+    bar.appendChild(tab);
+  });
+}
+function hideAllViews(){
+  ['changesBanner','dashboard','emptyState'].forEach(id=>{ document.getElementById(id).style.display = 'none'; });
+  document.getElementById('detModalOverlay').style.display = 'none';
+  hideUpdateWarning();
+}
+function selectCountry(country){
+  CURRENT_COUNTRY = country.code;
+  ROWS = []; META = null;
+  CHANGES = new Map(); REMOVED = [];
+  renderCountryTabs();
+  hideAllViews();
+  document.getElementById('btnExport').style.display = '';
+  const d = DATA[country.code] || restoreData(country.code);
+  if(d){
+    if(!DATA[country.code]) DATA[country.code] = d;
+    CHANGES = d.changes.map; REMOVED = d.changes.removed;
+    loadIntoState(d.rows, d.meta);
+  } else {
+    document.getElementById('emptyStateMsg').textContent = 'Cargando datos de '+country.name+' desde Google Sheets...';
+    document.getElementById('emptyState').style.display = 'block';
+  }
+  fetchCountry({silent:true});
+}
+
+function refreshCurrent(){ fetchCountry({silent:true}); }
+document.getElementById('btnLoad').onclick = refreshCurrent;
+document.getElementById('btnLoadEmpty').onclick = ()=>fetchCountry({});
+document.getElementById('btnExport').onclick = ()=>exportToExcel(applyFilters(ROWS));
+
+selectCountry(COUNTRIES[0]);
+setInterval(refreshCurrent, 30*60*1000);
+</script>
+</body>
+</html>
