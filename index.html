@@ -1039,6 +1039,12 @@ function cellContent(v, sem){
   }
   return wrap;
 }
+// total de unidades del mes = suma de sus semanas (respeta filtros / solapa)
+function monthTotal(groups, m){
+  let s = 0;
+  groups.forEach(g=>m.weeks.forEach(wk=>{ if(g.cells[wk]) s += g.cells[wk].cant||0; }));
+  return s;
+}
 function renderTable(filtered){
   const table = document.getElementById('pivotTable');
   table.innerHTML = '';
@@ -1051,7 +1057,7 @@ function renderTable(filtered){
   monthRow.appendChild(th('Producto','producto',2));
   monthRow.appendChild(th('Modelo','modelo',2));
   cols.fixed.forEach(f=>monthRow.appendChild(th(f.label, f.cls, 2)));
-  cols.monthGroups.forEach(g=>monthRow.appendChild(th(g.monthLabel, '', 0, g.weeks.length)));
+  cols.monthGroups.forEach(g=>monthRow.appendChild(th(g.monthLabel+' · '+fmtInt(monthTotal(groups, g))+' u', '', 0, g.weeks.length)));
   monthRow.appendChild(th('Total','total',2));
   thead.appendChild(monthRow);
   const weekRow = document.createElement('tr'); weekRow.className='week-row';
@@ -1207,7 +1213,7 @@ function exportToExcel(filtered){
   const groups = groupRows(filtered);
   let html = '<table border="1"><thead><tr><th>Producto</th><th>Modelo</th>';
   cols.fixed.forEach(f=>{ html += '<th>'+escHtml(f.label)+'</th>'; });
-  cols.monthGroups.forEach(m=>{ html += '<th colspan="'+m.weeks.length+'">'+escHtml(m.monthLabel)+'</th>'; });
+  cols.monthGroups.forEach(m=>{ html += '<th colspan="'+m.weeks.length+'">'+escHtml(m.monthLabel+' · '+fmtInt(monthTotal(groups, m))+' u')+'</th>'; });
   html += '<th>Total</th></tr><tr><th></th><th></th>';
   cols.fixed.forEach(()=>{ html += '<th></th>'; });
   cols.weekKeys.forEach(wk=>{ html += '<th>'+escHtml(cols.weekMap.get(wk).label)+'</th>'; });
