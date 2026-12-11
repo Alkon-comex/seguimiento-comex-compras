@@ -174,6 +174,15 @@
   .det td.num, .det th.num{text-align:right; font-variant-numeric:tabular-nums;}
   .det td.order{font-weight:700; color:var(--brand-navy);}
   .det tfoot td{font-weight:700; border-top:1px solid var(--grid); border-bottom:none;}
+  .pi-block{margin-bottom:18px;}
+  .pi-head{display:flex; flex-wrap:wrap; gap:4px 14px; align-items:baseline; padding:7px 10px; background:#f3f4f6; border-radius:8px; margin-bottom:4px; font-size:12.5px;}
+  .pi-head b{color:var(--brand-navy); font-size:13px;}
+  .pi-head span{color:var(--text-secondary);}
+  .det tr.in-cell td{background:#fff7d6;}
+  .det tr.in-cell td:first-child{box-shadow:inset 3px 0 0 #eda100;}
+  .det tr.out-scope td{color:var(--muted);}
+  .det-note{font-size:11.5px; color:var(--muted); margin:0 0 12px;}
+  .cons-warn{margin:0 0 10px; padding:6px 10px; border-radius:8px; background:#fdf0c0; color:#7a5400; font-size:12px;}
   .sem-pill{display:inline-flex; align-items:center; gap:5px; font-weight:600;}
   .sem-pill i{width:9px; height:9px; border-radius:50%; display:inline-block;}
 
@@ -261,6 +270,7 @@
   </div>
 
   <div id="dashboard" style="display:none;">
+    <div id="consWarn" class="cons-warn" style="display:none;"></div>
     <div class="filters" id="filterBar"></div>
 
     <div class="cards">
@@ -310,7 +320,9 @@
 <script>
 /* ================= configuración ================= */
 const COUNTRIES = [
-  {code:'AR', name:'Argentina', id:'1Uv_dFJEiyKUqN5J38mgrHAWF8M3j_RJYBWHvr8z5Np4', gid:'296963632', ingreso:'INGRESO DEPOSITO',          aduana:'PRESUPUESTO ADUANA',                color:'#2a78d6'},
+  // Argentina se divide por CONSIGNEE en dos solapas (mismo Sheet, se lee una sola vez)
+  {code:'AR_AMI', name:'Argentina · AMI',     consignee:'AMI',     id:'1Uv_dFJEiyKUqN5J38mgrHAWF8M3j_RJYBWHvr8z5Np4', gid:'296963632', ingreso:'INGRESO DEPOSITO', aduana:'PRESUPUESTO ADUANA', color:'#2a78d6'},
+  {code:'AR_HID', name:'Argentina · Hidroal', consignee:'HIDROAL', id:'1Uv_dFJEiyKUqN5J38mgrHAWF8M3j_RJYBWHvr8z5Np4', gid:'296963632', ingreso:'INGRESO DEPOSITO', aduana:'PRESUPUESTO ADUANA', color:'#2a78d6'},
   {code:'CL', name:'Chile',     id:'1ELfFcCmz7xlDYC8E71ybNrjs_zvlLafxfCDsRzlxwbw', gid:'44719060',  ingreso:'LIBERACION DE LOTE / DEPO', aduana:'PRESUPUESTO ADUANA + DESPACHANTE',  color:'#eb6834'},
   {code:'UY', name:'Uruguay',   id:'18fHPhli2v4MOB3DMVMY1BY7pSmBjlZRliQvvkv18vCg', gid:'399342286', ingreso:'ENTREGA DEPOSITO',          aduana:'PRESUPUESTO ADUANA + DESPACHANTE',  color:'#1baf7a'},
   {code:'CO', name:'Colombia',  id:'1QyQK6_9itUUqoghg7DvqHnPT3SpILlNaolSHzQO8f0o', gid:'0',         ingreso:'INGRESO DEPOSITO',          aduana:'PRESUPUESTO ADUANA',                color:'#eda100'}
@@ -318,7 +330,7 @@ const COUNTRIES = [
 // cada campo acepta un nombre o lista de alternativos (match exacto, sin importar mayúsculas/espacios)
 const COLS = {
   order:'ORDER REQ.', pi:'PI', proveedor:'PROVEEDOR', marca:'MARCA', producto:'PRODUCTO', modelo:'MODELO',
-  cantidad:'CANTIDAD', fob:'FOB SUPPLIER', estado:'ESTADO', cbm:'CBM',
+  cantidad:'CANTIDAD', fob:'FOB SUPPLIER', estado:'ESTADO', cbm:'CBM', consignee:'CONSIGNEE',
   nec:['NECESIDAD VENTAS','NECESIDAD DE VENTAS','NECESIDAD DE VENTA','NECESIDAD VENTA']
 };
 const REQUIRED = ['order','producto','modelo','cantidad','estado','cbm','ingreso'];
@@ -531,7 +543,21 @@ async function fetchRange(country, idx, start, end){
   }
   return rows;
 }
+// Cache corto por Sheet: las dos solapas de Argentina comparten la misma lectura
+const SHEET_CACHE = {};
+const SHEET_CACHE_MS = 90*1000;
 async function loadCountry(country){
+  const sk = country.id+'#'+country.gid;
+  const hit = SHEET_CACHE[sk];
+  if(!hit || Date.now()-hit.t > SHEET_CACHE_MS){
+    const p = fetchSheet(country);
+    SHEET_CACHE[sk] = {t:Date.now(), p};
+    p.catch(()=>{ if(SHEET_CACHE[sk] && SHEET_CACHE[sk].p===p) delete SHEET_CACHE[sk]; });
+  }
+  const {idx, rows} = await SHEET_CACHE[sk].p;
+  return buildRows(country, idx, rows);
+}
+async function fetchSheet(country){
   const head = await limited(()=>gvizRetry(country, 'A2:ZZ2'));
   const hrow = (head.rows && head.rows[0] && head.rows[0].c) || [];
   const names = hrow.map(c=>normHeader(cellRaw(c)));
@@ -551,7 +577,7 @@ async function loadCountry(country){
     const alt = exact!=null ? [[null, exact]] : names.map((n,i)=>[n,i]).filter(([n])=>n && n.includes(t));
     if(alt.length===1) idx.ingreso = alt[0][1];
   }
-  const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(want[k])[0]);
+  const missing = REQUIRED.concat(country.consignee ? ['consignee'] : []).filter(k=>idx[k]==null).map(k=>[].concat(want[k])[0]);
   if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
 
   let rows = []; let start = 3; const WAVE = 4;
@@ -567,13 +593,16 @@ async function loadCountry(country){
     if(end) break;
     start += WAVE*CHUNK;
   }
-  return buildRows(country, idx, rows);
+  return {idx, rows};
 }
 
 function buildRows(country, idx, rawRows){
   const out = [];
   const outside = {};      // clave base → estado actual de filas que NO están en estados de compras
   const seen = {};
+  const piAll = [];        // todas las filas con PI (cualquier estado), para el pop-up por proforma
+  const sinCons = [];      // filas de compras sin consignee reconocido (solo AR)
+  const knownCons = COUNTRIES.filter(x=>x.consignee && x.id===country.id).map(x=>x.consignee);
   let leidas = 0;
   rawRows.forEach((c, i)=>{
     if(!c.length) return;
@@ -581,23 +610,48 @@ function buildRows(country, idx, rawRows){
     const g = (k)=> idx[k]==null ? null : c[idx[k]];
     const estadoTxt = cellText(g('estado'));
     const estado = stateOf(estadoTxt);
+    const productoRaw = cellText(g('producto'));
+    const modeloRaw = cellText(g('modelo'));
+    const excluded = EXCLUDE_PRODUCT_TOKENS.some(t=>productoRaw.toUpperCase().includes(t) || modeloRaw.toUpperCase().includes(t));
+    const piTxt = cellText(g('pi'));
+    let piEntry = null;
+    if(piTxt && !excluded && (productoRaw || modeloRaw)){
+      const nec0 = parseNecesidad(g('nec'));
+      const f0 = dateCell(g('ingreso'));
+      piEntry = {
+        piKey: piTxt.toUpperCase(), fila: i+3, estado, estadoTxt: estadoTxt || '(sin estado)',
+        order: orderText(g('order')) || '(sin order req.)', proveedor: cellText(g('proveedor')),
+        producto: productoRaw || '(sin producto)', modelo: modeloRaw || '(sin modelo)',
+        cantidad: numCell(g('cantidad')), cbm: numCell(g('cbm')), fob: numCell(g('fob')),
+        necLabel: nec0 ? nec0.label : (cellText(g('nec')) || ''),
+        fecha: f0, sem: f0 ? (nec0 ? classify(f0, nec0) : 'SINNEC') : null, ...deriveDateFields(f0)
+      };
+      piAll.push(piEntry);
+    }
     if(!estado){
       if(estadoTxt && !isEmptyCell(g('modelo'))){
-        const b = rowBaseKey(orderText(g('order')), cellText(g('pi')), cellText(g('producto')), cellText(g('modelo')));
+        const b = rowBaseKey(orderText(g('order')), piTxt, productoRaw, modeloRaw);
         if(!(b in outside)) outside[b] = estadoTxt;
       }
       return;
     }
-    const producto = cellText(g('producto')) || '(sin producto)';
-    const modeloUp = cellText(g('modelo')).toUpperCase();
-    if(EXCLUDE_PRODUCT_TOKENS.some(t=>producto.toUpperCase().includes(t) || modeloUp.includes(t))) return;
+    if(excluded) return;
+    if(country.consignee){
+      const cons = normHeader(cellText(g('consignee')));
+      if(cons !== country.consignee){
+        if(!knownCons.includes(cons)) sinCons.push(i+3);
+        return;
+      }
+    }
+    const producto = productoRaw || '(sin producto)';
     const nec = parseNecesidad(g('nec'));
     // Solo PRODUCCION refleja fecha de ingreso; Stock China y Nuevas compras van sin fecha
     const fecha = estado==='PROD' ? dateCell(g('ingreso')) : null;
     let sem = null;
     if(estado==='PROD' && fecha) sem = nec ? classify(fecha, nec) : 'SINNEC';
-    const base = rowBaseKey(orderText(g('order')), cellText(g('pi')), cellText(g('producto')), cellText(g('modelo')));
+    const base = rowBaseKey(orderText(g('order')), piTxt, productoRaw, modeloRaw);
     seen[base] = (seen[base]||0) + 1;
+    if(piEntry){ piEntry.key = base+'#'+seen[base]; piEntry.inScope = true; }
     out.push({
       key: base+'#'+seen[base],
       base,
@@ -619,7 +673,10 @@ function buildRows(country, idx, rawRows){
       ...deriveDateFields(fecha)
     });
   });
-  return {rows: out, outside, meta:{loadedAt:new Date(), leidas, usadas:out.length}};
+  // solo se guardan las proformas que tienen algún registro en este dashboard
+  const piUsed = new Set(out.filter(r=>r.pi).map(r=>r.pi.toUpperCase()));
+  const piRows = piAll.filter(p=>piUsed.has(p.piKey));
+  return {rows: out, outside, meta:{loadedAt:new Date(), leidas, usadas:out.length, sinCons, piRows}};
 }
 // Identificador de un registro para comparar entre visitas: Order req. + PI + Producto + Modelo
 function rowBaseKey(order, pi, producto, modelo){
@@ -967,7 +1024,7 @@ function renderLegend(){
   const el = document.getElementById('legend');
   el.innerHTML = '<span><b>Semáforo producción (ingreso vs necesidad de ventas · celda verde si ≥ 85% de la cantidad está a tiempo):</b></span>' +
     Object.values(SEM).map(s=>'<span><i style="background:'+s.color+'"></i>'+escHtml(s.short)+'</span>').join('') +
-    '<span class="sep"></span><span style="color:var(--muted)">Click en una celda para ver Order req. y CBM</span>';
+    '<span class="sep"></span><span style="color:var(--muted)">Click en una celda para ver la proforma (PI) completa</span>';
 }
 function cellContent(v, sem){
   const wrap = document.createElement('span');
@@ -1068,35 +1125,66 @@ function openDetail(producto, modelo, colKey, cols, filtered){
   const rows = filtered.filter(r=>r.producto===producto && r.modelo===modelo && (colKey===null || colKeyOf(r)===colKey))
     .sort((a,b)=> (a.fecha?a.fecha.getTime():0)-(b.fecha?b.fecha.getTime():0) || a.order.localeCompare(b.order,'es',{numeric:true}));
   document.getElementById('detModalTitle').textContent = producto+' — '+modelo;
-  document.getElementById('detModalSub').textContent = colKey===null ? 'Todas las columnas' : colTitle(colKey, cols);
-  const showProd = rows.some(r=>r.estado==='PROD');
-  const showEstado = colKey===null;
-  let h = '<table class="det"><thead><tr><th>Order req.</th>'+(showEstado?'<th>Estado</th>':'')+'<th>PI</th><th>Proveedor</th><th class="num">Cantidad</th><th class="num">CBM</th><th class="num">FOB Supplier</th><th>Necesidad ventas</th>';
-  if(showProd) h += '<th>Ingreso depósito</th><th>Semáforo</th>';
-  const showChg = rows.some(r=>CHANGES.has(r.key));
-  if(showChg) h += '<th>Cambio desde última visita</th>';
-  h += '</tr></thead><tbody>';
-  let tc=0, tb=0, tf=0;
+  document.getElementById('detModalSub').textContent = (colKey===null ? 'Todas las columnas' : colTitle(colKey, cols))+
+    ' · '+rows.length+' registro'+(rows.length>1?'s':'')+' en la celda · se muestran todos los productos de cada proforma (PI)';
+  const cellKeys = new Set(rows.map(r=>r.key));
+  const byKey = new Map(ROWS.map(r=>[r.key, r]));
+  const piRows = (META && META.piRows) || [];
+  // bloques: uno por PI de la celda (todos sus productos) + uno para registros sin PI
+  const blocks = [];
+  const piSeen = new Set();
   rows.forEach(r=>{
-    tc+=r.cantidad; tb+=r.cbm; tf+=r.fob;
-    const st = STATE_DEFS.find(d=>d.key===r.estado);
-    h += '<tr><td class="order">'+escHtml(r.order)+'</td>';
-    if(showEstado) h += '<td><span class="sem-pill"><i style="background:'+st.color+'"></i>'+escHtml(st.label)+'</span></td>';
-    h += '<td>'+escHtml(r.pi||'—')+'</td><td>'+escHtml(r.proveedor||'—')+'</td>'+
-      '<td class="num">'+fmtInt(r.cantidad)+'</td><td class="num">'+(r.cbm?fmtNum1(r.cbm):'—')+'</td><td class="num">'+(r.fob?fmtUsd(r.fob):'—')+'</td>'+
-      '<td>'+escHtml(r.necLabel||'—')+'</td>';
-    if(showProd){
-      h += '<td>'+(r.fecha?fmtDateFull(r.fecha):'—')+'</td>';
-      h += '<td>'+(r.sem?'<span class="sem-pill"><i style="background:'+SEM[r.sem].color+'"></i>'+SEM[r.sem].short+'</span>':'—')+'</td>';
-    }
-    if(showChg){
-      const ch = CHANGES.get(r.key);
-      h += '<td>'+(ch ? '<span class="chg-tag '+ch.cls+'">'+escHtml(changeText(ch))+'</span>' : '—')+'</td>';
-    }
-    h += '</tr>';
+    const pk = (r.pi||'').toUpperCase();
+    if(!pk || piSeen.has(pk)) return;
+    piSeen.add(pk);
+    let items = piRows.filter(p=>p.piKey===pk).map(p=>{
+      const live = p.inScope && p.key ? byKey.get(p.key) : null;
+      return live ? Object.assign({}, live, {inScope:true}) : Object.assign({}, p, {inScope:false});
+    });
+    // por si la proforma no se pudo indexar (datos viejos), al menos los registros del dashboard
+    if(!items.length) items = ROWS.filter(x=>(x.pi||'').toUpperCase()===pk).map(x=>Object.assign({}, x, {inScope:true}));
+    rows.filter(x=>(x.pi||'').toUpperCase()===pk && !items.some(i=>i.key===x.key)).forEach(x=>items.push(Object.assign({}, x, {inScope:true})));
+    items.sort((a,b)=> (cellKeys.has(b.key)?1:0)-(cellKeys.has(a.key)?1:0) || a.producto.localeCompare(b.producto,'es') || a.modelo.localeCompare(b.modelo,'es') || (a.fila||0)-(b.fila||0));
+    const first = items.find(i=>i.proveedor) || r;
+    blocks.push({pi:r.pi, proveedor:first.proveedor, orders:[...new Set(items.map(i=>i.order))], items});
   });
-  const lead = 1+(showEstado?1:0)+2;
-  h += '</tbody><tfoot><tr><td colspan="'+lead+'">Total ('+rows.length+' registros)</td><td class="num">'+fmtInt(tc)+'</td><td class="num">'+fmtNum1(tb)+'</td><td class="num">'+fmtUsd(tf)+'</td><td colspan="'+((showProd?3:1)+(showChg?1:0))+'"></td></tr></tfoot></table>';
+  const sinPi = rows.filter(r=>!r.pi);
+  if(sinPi.length) blocks.push({pi:null, items:sinPi.map(x=>Object.assign({}, x, {inScope:true}))});
+
+  const showChg = blocks.some(b=>b.items.some(i=>CHANGES.has(i.key)));
+  const estadoCell = (i)=>{
+    if(i.inScope){ const st = STATE_DEFS.find(d=>d.key===i.estado); return '<span class="sem-pill"><i style="background:'+st.color+'"></i>'+escHtml(st.label)+'</span>'; }
+    return '<span class="sem-pill"><i style="background:#c9c8c3"></i>'+escHtml(i.estadoTxt)+'</span>';
+  };
+  let h = '<p class="det-note">Resaltado = registros de la celda clickeada. En gris = productos de la misma PI fuera de este dashboard (otro estado u otra empresa).</p>';
+  blocks.forEach(b=>{
+    h += '<div class="pi-block"><div class="pi-head">'+
+      (b.pi ? '<b>PI '+escHtml(b.pi)+'</b><span>Proveedor: '+escHtml(b.proveedor||'—')+'</span><span>Order req.: '+escHtml(b.orders.join(', '))+'</span>'
+            : '<b>Sin PI</b><span>registros sin proforma cargada</span>')+
+      '<span>'+b.items.length+' producto'+(b.items.length>1?'s':'')+'</span></div>';
+    h += '<table class="det"><thead><tr><th>Producto</th><th>Modelo</th><th>Order req.</th><th>Estado</th>'+(b.pi?'':'<th>Proveedor</th>')+
+      '<th class="num">Cantidad</th><th class="num">CBM</th><th class="num">FOB Supplier</th><th>Necesidad ventas</th><th>Ingreso depósito</th><th>Semana ingreso</th><th>Semáforo</th>'+
+      (showChg?'<th>Cambio desde última visita</th>':'')+'</tr></thead><tbody>';
+    let tc=0, tb=0, tf=0;
+    b.items.forEach(i=>{
+      tc+=i.cantidad; tb+=i.cbm; tf+=i.fob;
+      const cls = cellKeys.has(i.key) ? 'in-cell' : (i.inScope ? '' : 'out-scope');
+      h += '<tr class="'+cls+'"><td>'+escHtml(i.producto)+'</td><td>'+escHtml(i.modelo)+'</td><td class="order">'+escHtml(i.order)+'</td><td>'+estadoCell(i)+'</td>'+
+        (b.pi?'':'<td>'+escHtml(i.proveedor||'—')+'</td>')+
+        '<td class="num">'+fmtInt(i.cantidad)+'</td><td class="num">'+(i.cbm?fmtNum1(i.cbm):'—')+'</td><td class="num">'+(i.fob?fmtUsd(i.fob):'—')+'</td>'+
+        '<td>'+escHtml(i.necLabel||'—')+'</td>'+
+        '<td>'+(i.fecha?fmtDateFull(i.fecha):'—')+'</td>'+
+        '<td>'+(i.weekLabel?escHtml(i.weekLabel.replace(/\s*\(.*\)/,'')):'—')+'</td>'+
+        '<td>'+(i.sem?'<span class="sem-pill"><i style="background:'+SEM[i.sem].color+'"></i>'+SEM[i.sem].short+'</span>':'—')+'</td>';
+      if(showChg){
+        const ch = CHANGES.get(i.key);
+        h += '<td>'+(ch ? '<span class="chg-tag '+ch.cls+'">'+escHtml(changeText(ch))+'</span>' : '—')+'</td>';
+      }
+      h += '</tr>';
+    });
+    const lead = b.pi ? 4 : 5;
+    h += '</tbody><tfoot><tr><td colspan="'+lead+'">Total '+(b.pi?'PI':'sin PI')+' ('+b.items.length+')</td><td class="num">'+fmtInt(tc)+'</td><td class="num">'+fmtNum1(tb)+'</td><td class="num">'+fmtUsd(tf)+'</td><td colspan="'+(4+(showChg?1:0))+'"></td></tr></tfoot></table></div>';
+  });
   const semQty = {};
   rows.forEach(r=>{ if(r.sem) semQty[r.sem] = (semQty[r.sem]||0) + r.cantidad; });
   const agg = aggSem(semQty);
@@ -1171,6 +1259,12 @@ function loadIntoState(rows, meta){
   document.getElementById('loadStatus').textContent = 'Google Sheets (en vivo) · '+ts;
   document.getElementById('footNote').textContent = 'Fuente: STATUS COMEX '+currentCountry().name.toUpperCase()+' · '+meta.usadas+' registros en estado En China / Stock China / Nueva compra / Producción · '+
     'Producción ubicada por "'+currentCountry().ingreso+'" · Última carga: '+ts;
+  const cw = document.getElementById('consWarn');
+  const sc = meta.sinCons || [];
+  if(sc.length){
+    cw.textContent = '⚠ '+sc.length+' registro'+(sc.length>1?'s':'')+' de compras sin CONSIGNEE AMI / HIDROAL en el Sheet (no se muestran en ninguna solapa) · filas: '+sc.slice(0,20).join(', ')+(sc.length>20?'…':'');
+    cw.style.display = 'block';
+  } else cw.style.display = 'none';
   document.getElementById('emptyState').style.display = 'none';
   document.getElementById('dashboard').style.display = 'block';
 }
@@ -1185,6 +1279,7 @@ function restoreData(code){
     if(!raw) return null;
     const parsed = JSON.parse(raw);
     parsed.rows.forEach(r=>{ if(r.fecha) r.fecha = new Date(r.fecha); });
+    (parsed.meta.piRows||[]).forEach(r=>{ if(r.fecha) r.fecha = new Date(r.fecha); });
     parsed.meta.loadedAt = new Date(parsed.meta.loadedAt);
     return {rows: parsed.rows, meta: parsed.meta, changes:{map:new Map(), removed:[]}, live:false};
   }catch(e){ return null; }
