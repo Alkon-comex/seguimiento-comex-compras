@@ -577,6 +577,9 @@ async function fetchSheet(country){
     const alt = exact!=null ? [[null, exact]] : names.map((n,i)=>[n,i]).filter(([n])=>n && n.includes(t));
     if(alt.length===1) idx.ingreso = alt[0][1];
   }
+  // fin de producción / inspección: el nombre varía por país (PRODUCCION/PRODUCICION, INSPECCION JERRY/INSPECCIÓN)
+  if(idx.finProd==null){ const i = names.findIndex(n=>n && n.startsWith('FECHA FIN PRODU')); if(i>=0) idx.finProd = i; }
+  if(idx.insp==null){ const i = names.findIndex(n=>n && n.startsWith('INSPECCI')); if(i>=0) idx.insp = i; }
   const missing = REQUIRED.concat(country.consignee ? ['consignee'] : []).filter(k=>idx[k]==null).map(k=>[].concat(want[k])[0]);
   if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
 
@@ -596,6 +599,9 @@ async function fetchSheet(country){
   return {idx, rows};
 }
 
+// fecha → dd/mm/aaaa; si la celda trae texto (ej. "OK") se muestra tal cual.
+// 31/12/2049 (o posterior) es fecha de relleno del Sheet → "Sin fecha"
+function dateOrText(c){ const d = dateCell(c); if(d && d.getUTCFullYear()>=2049) return 'Sin fecha'; return d ? fmtDateFull(d) : cellText(c); }
 function buildRows(country, idx, rawRows){
   const out = [];
   const outside = {};      // clave base → estado actual de filas que NO están en estados de compras
@@ -624,6 +630,7 @@ function buildRows(country, idx, rawRows){
         producto: productoRaw || '(sin producto)', modelo: modeloRaw || '(sin modelo)',
         cantidad: numCell(g('cantidad')), cbm: numCell(g('cbm')), fob: numCell(g('fob')),
         necLabel: nec0 ? nec0.label : (cellText(g('nec')) || ''),
+        finProd: dateOrText(g('finProd')), insp: dateOrText(g('insp')),
         fecha: f0, sem: f0 ? (nec0 ? classify(f0, nec0) : 'SINNEC') : null, ...deriveDateFields(f0)
       };
       piAll.push(piEntry);
@@ -668,6 +675,7 @@ function buildRows(country, idx, rawRows){
       cbm: numCell(g('cbm')),
       aduana: numCell(g('aduana')),
       necLabel: nec ? nec.label : (cellText(g('nec')) || ''),
+      finProd: dateOrText(g('finProd')), insp: dateOrText(g('insp')),
       fecha,
       sem,
       ...deriveDateFields(fecha)
@@ -1169,7 +1177,7 @@ function openDetail(producto, modelo, colKey, cols, filtered){
             : '<b>Sin PI</b><span>registros sin proforma cargada</span>')+
       '<span>'+b.items.length+' producto'+(b.items.length>1?'s':'')+'</span></div>';
     h += '<table class="det"><thead><tr><th>Producto</th><th>Modelo</th><th>Order req.</th><th>Estado</th>'+(b.pi?'':'<th>Proveedor</th>')+
-      '<th class="num">Cantidad</th><th class="num">CBM</th><th class="num">FOB Supplier</th><th>Necesidad ventas</th><th>Ingreso depósito</th><th>Semana ingreso</th><th>Semáforo</th>'+
+      '<th class="num">Cantidad</th><th class="num">CBM</th><th class="num">FOB Supplier</th><th>Necesidad ventas</th><th>Fin producción</th><th>Inspección Jerry</th><th>Ingreso depósito</th><th>Semana ingreso</th><th>Semáforo</th>'+
       (showChg?'<th>Cambio desde última visita</th>':'')+'</tr></thead><tbody>';
     let tc=0, tb=0, tf=0;
     b.items.forEach(i=>{
@@ -1179,6 +1187,7 @@ function openDetail(producto, modelo, colKey, cols, filtered){
         (b.pi?'':'<td>'+escHtml(i.proveedor||'—')+'</td>')+
         '<td class="num">'+fmtInt(i.cantidad)+'</td><td class="num">'+(i.cbm?fmtNum1(i.cbm):'—')+'</td><td class="num">'+(i.fob?fmtUsd(i.fob):'—')+'</td>'+
         '<td>'+escHtml(i.necLabel||'—')+'</td>'+
+        '<td>'+escHtml(i.finProd||'—')+'</td><td>'+escHtml(i.insp||'—')+'</td>'+
         '<td>'+(i.fecha?fmtDateFull(i.fecha):'—')+'</td>'+
         '<td>'+(i.weekLabel?escHtml(i.weekLabel.replace(/\s*\(.*\)/,'')):'—')+'</td>'+
         '<td>'+(i.sem?'<span class="sem-pill"><i style="background:'+SEM[i.sem].color+'"></i>'+SEM[i.sem].short+'</span>':'—')+'</td>';
@@ -1189,7 +1198,7 @@ function openDetail(producto, modelo, colKey, cols, filtered){
       h += '</tr>';
     });
     const lead = b.pi ? 4 : 5;
-    h += '</tbody><tfoot><tr><td colspan="'+lead+'">Total '+(b.pi?'PI':'sin PI')+' ('+b.items.length+')</td><td class="num">'+fmtInt(tc)+'</td><td class="num">'+fmtNum1(tb)+'</td><td class="num">'+fmtUsd(tf)+'</td><td colspan="'+(4+(showChg?1:0))+'"></td></tr></tfoot></table></div>';
+    h += '</tbody><tfoot><tr><td colspan="'+lead+'">Total '+(b.pi?'PI':'sin PI')+' ('+b.items.length+')</td><td class="num">'+fmtInt(tc)+'</td><td class="num">'+fmtNum1(tb)+'</td><td class="num">'+fmtUsd(tf)+'</td><td colspan="'+(6+(showChg?1:0))+'"></td></tr></tfoot></table></div>';
   });
   const semQty = {};
   rows.forEach(r=>{ if(r.sem) semQty[r.sem] = (semQty[r.sem]||0) + r.cantidad; });
@@ -1230,10 +1239,10 @@ function exportToExcel(filtered){
   });
   html += '</tbody></table>';
   // detalle por registro
-  html += '<br><table border="1"><thead><tr><th>Order req.</th><th>Estado</th><th>PI</th><th>Proveedor</th><th>Marca</th><th>Producto</th><th>Modelo</th><th>Cantidad</th><th>CBM</th><th>FOB Supplier</th><th>Necesidad ventas</th><th>Ingreso depósito</th><th>Semáforo</th></tr></thead><tbody>';
+  html += '<br><table border="1"><thead><tr><th>Order req.</th><th>Estado</th><th>PI</th><th>Proveedor</th><th>Marca</th><th>Producto</th><th>Modelo</th><th>Cantidad</th><th>CBM</th><th>FOB Supplier</th><th>Necesidad ventas</th><th>Fin producción</th><th>Inspección Jerry</th><th>Ingreso depósito</th><th>Semáforo</th></tr></thead><tbody>';
   filtered.forEach(r=>{
     const st = STATE_DEFS.find(d=>d.key===r.estado);
-    html += '<tr>'+[r.order, st.label, r.pi, r.proveedor, r.marca, r.producto, r.modelo, r.cantidad, r.cbm, r.fob, r.necLabel, r.fecha?fmtDateFull(r.fecha):'', r.sem?SEM[r.sem].short:''].map(v=>'<td>'+escHtml(v==null?'':v)+'</td>').join('')+'</tr>';
+    html += '<tr>'+[r.order, st.label, r.pi, r.proveedor, r.marca, r.producto, r.modelo, r.cantidad, r.cbm, r.fob, r.necLabel, r.finProd||'', r.insp||'', r.fecha?fmtDateFull(r.fecha):'', r.sem?SEM[r.sem].short:''].map(v=>'<td>'+escHtml(v==null?'':v)+'</td>').join('')+'</tr>';
   });
   html += '</tbody></table>';
   const blob = new Blob(['﻿<html><head><meta charset="UTF-8"></head><body>'+html+'</body></html>'], {type:'application/vnd.ms-excel'});
